@@ -37,13 +37,27 @@ class DatePalsu extends Date {
   static now() { return jamPalsu !== null ? jamPalsu : Date.now(); }
 }
 const ctxDrive = { n: 0, files: [] };
-const props = { KUNCI: 'KunciRahasia123' }; const cacheMem = {};
+const folders = {}, berkas = {}, pemicu = []; let nFolder = 0, nBerkas = 0, kunciGagal = false;
+const jam = () => (jamPalsu !== null ? jamPalsu : Date.now());
+function bungkus(f) {
+  return { getId: () => f.id, getName: () => f.name, getUrl: () => 'https://drive.google.com/file/d/' + f.id, getSize: () => f.size, getDateCreated: () => new Date(f.created), setTrashed: (v) => { f.trashed = v; }, setSharing() {},
+    makeCopy: (nama, folder) => { const c = { id: 'COPY' + (++nBerkas), name: nama, created: jam(), size: 20480, trashed: false, folder: folder ? folder.getId() : null }; berkas[c.id] = c; return bungkus(c); } };
+}
+function buatFolder(nama) {
+  const id = 'FOLDER' + (++nFolder);
+  const fo = { getId: () => id, getName: () => nama,
+    createFile: (blob) => { const idf = 'FILE' + (++ctxDrive.n); ctxDrive.files.push({ id: idf, blob }); return { getId: () => idf, setSharing() {} }; },
+    getFiles: () => { const arr = Object.values(berkas).filter((f) => f.folder === id && !f.trashed); let i = 0; return { hasNext: () => i < arr.length, next: () => bungkus(arr[i++]) }; } };
+  folders[id] = fo; return fo;
+}
+berkas.SS1 = { id: 'SS1', name: 'Warung Ucox', created: Date.now(), size: 50000, trashed: false, folder: null };
+const props = { KUNCI: 'KunciRahasia123', BATAS_PERMINTAAN_MENIT: '1000000' }; const cacheMem = {};
 const ctx = {
   console, Date: DatePalsu, Math, JSON, Number, String, isFinite, Object, Array,
-  SpreadsheetApp: { getActive: () => ({ getSheetByName: (n) => sheets[n] || null, insertSheet: (n) => (sheets[n] = new Sheet(n)) }), getUi: () => ({}) },
+  SpreadsheetApp: { getActive: () => ({ getId: () => 'SS1', getSheetByName: (n) => sheets[n] || null, insertSheet: (n) => (sheets[n] = new Sheet(n)) }), getUi: () => ({ alert() {} }) },
   PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props[k], setProperty: (k, v) => { props[k] = v; } }) },
   CacheService: { getScriptCache: () => ({ get: (k) => (k in cacheMem ? cacheMem[k] : null), put: (k, v) => { cacheMem[k] = v; }, remove: (k) => { delete cacheMem[k]; } }) },
-  LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+  LockService: { getScriptLock: () => ({ waitLock() { if (kunciGagal) throw new Error('lock'); }, releaseLock() {} }) },
   Utilities: {
     getUuid: () => crypto.randomUUID(),
     computeDigest: (alg, s) => Array.from(crypto.createHash('sha256').update(s, 'utf8').digest()).map((b) => (b > 127 ? b - 256 : b)),
@@ -54,8 +68,14 @@ const ctx = {
   },
   DriveApp: {
     Access: { ANYONE_WITH_LINK: 'x' }, Permission: { VIEW: 'v' },
-    createFolder: (n) => ({ getId: () => 'FOLDER1', getName: () => n, createFile: (blob) => { const id = 'FILE' + (++ctxDrive.n); ctxDrive.files.push({ id, blob }); return { getId: () => id, setSharing() {} }; } }),
-    getFolderById: (id) => { if (id !== 'FOLDER1') throw new Error('x'); return ctx.DriveApp.createFolder('Warung Ucox - Gambar Produk'); }
+    createFolder: (n) => buatFolder(n),
+    getFolderById: (id) => { if (!folders[id]) throw new Error('x'); return folders[id]; },
+    getFileById: (id) => { if (!berkas[id]) throw new Error('x'); return bungkus(berkas[id]); }
+  },
+  ScriptApp: {
+    getProjectTriggers: () => pemicu.map((t) => ({ getHandlerFunction: () => t.fn, _t: t })),
+    deleteTrigger: (t) => { const i = pemicu.indexOf(t._t); if (i >= 0) pemicu.splice(i, 1); },
+    newTrigger: (fn) => ({ timeBased() { return this; }, everyDays() { return this; }, atHour() { return this; }, create() { pemicu.push({ fn }); } })
   },
   ContentService: { createTextOutput: (s) => ({ isi: s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } }
 };
@@ -64,4 +84,4 @@ vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Code.gs'), 'utf8') +
 
 const post = (o) => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(o) } }).isi);
 const get = (q) => JSON.parse(ctx.doGet({ parameter: q }).isi);
-module.exports = { post, get, sheets, cacheMem, props, ctxDrive, setJam: (iso) => { jamPalsu = iso === null ? null : new Date(iso).getTime(); } };
+module.exports = { post, get, sheets, cacheMem, props, ctxDrive, berkas, pemicu, ctx, setKunciGagal: (v) => { kunciGagal = v; }, jalankan: (fn) => ctx[fn](), evalKode: (kode) => vm.runInContext(kode, ctx), setJam: (iso) => { jamPalsu = iso === null ? null : new Date(iso).getTime(); } };

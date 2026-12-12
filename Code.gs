@@ -1,6 +1,6 @@
 /**
  * Toko Sembako si Ucox | Code.gs
- * Versi: Tahap 6 (Autentikasi & Peran + Master Data + Inventaris + POS + Keuangan + Analitik) - berbasis versi FINAL FIX 01 Nov 2026
+ * Versi: Tahap 7 (lengkap: Autentikasi, Master Data, Inventaris, POS, Keuangan, Analitik, Audit & Keamanan) - berbasis versi FINAL FIX 01 Nov 2026
  * Jalur lama (halaman toko + kunci sinkron) tetap utuh. Jalur multi-user ada di bagian MODUL 1 di bawah.
  */
 
@@ -34,6 +34,10 @@ function onOpen() {
     .addItem('Reset kata sandi akun (darurat)', 'resetSandiDarurat')
     .addItem('Izinkan akses Drive (foto produk)', 'izinkanDrive')
     .addItem('Siapkan inventaris (tab Mutasi, stok minimum)', 'siapkanInventaris')
+    .addSeparator()
+    .addItem('Aktifkan cadangan harian otomatis', 'pasangCadanganHarian')
+    .addItem('Matikan cadangan harian otomatis', 'lepasCadanganHarian')
+    .addItem('Bangun ulang rantai audit (setelah pemulihan)', 'bangunUlangRantaiAudit')
     .addToUi();
 }
 
@@ -298,7 +302,7 @@ const KOLOM_BARU = {
   pengguna: ['id', 'username', 'nama', 'peran', 'hash', 'garam', 'aktif', 'dibuat', 'login_terakhir', 'wajib_ganti'],
   sesi: ['token_hash', 'user_id', 'dibuat', 'kedaluwarsa'],
   pengaturan: ['kunci', 'nilai'],
-  audit: ['waktu', 'username', 'peran', 'aksi', 'target', 'detail'],
+  audit: ['waktu', 'username', 'peran', 'aksi', 'target', 'detail', 'hash'],
   mutasi: ['id', 'waktu', 'produk_id', 'produk', 'jenis', 'jumlah', 'stok_sebelum', 'stok_sesudah', 'harga_beli', 'supplier_id', 'ref', 'catatan', 'user'],
   transaksi: ['no', 'waktu', 'tanggal', 'kasir', 'kasir_nama', 'jumlah_item', 'kotor', 'diskon_item', 'diskon_trx', 'total', 'pembulatan', 'tagihan', 'metode', 'bayar', 'kembali',
     'status', 'catatan', 'id_klien', 'item_awal', 'item_n', 'batal_oleh', 'batal_waktu', 'batal_alasan', 'sumber', 'ref_wa'],
@@ -310,7 +314,7 @@ const KOLOM_TEKS_BARU = {
   pengguna: ['id', 'username', 'nama', 'peran', 'hash', 'garam', 'aktif', 'dibuat', 'login_terakhir', 'wajib_ganti'],
   sesi: ['token_hash', 'user_id'],
   pengaturan: ['kunci', 'nilai'],
-  audit: ['waktu', 'username', 'peran', 'aksi', 'target', 'detail'],
+  audit: ['waktu', 'username', 'peran', 'aksi', 'target', 'detail', 'hash'],
   mutasi: ['id', 'waktu', 'produk_id', 'produk', 'jenis', 'supplier_id', 'ref', 'catatan', 'user'],
   transaksi: ['no', 'waktu', 'tanggal', 'kasir', 'kasir_nama', 'metode', 'status', 'catatan', 'id_klien', 'batal_oleh', 'batal_waktu', 'batal_alasan', 'sumber', 'ref_wa'],
   itemtransaksi: ['no', 'produk_id', 'produk', 'satuan'],
@@ -350,7 +354,8 @@ const PENGATURAN_AWAL = {
   jual_stok_kurang: 'tidak',   // 'ya' = kasir boleh menjual walau stok tercatat kurang (stok dikunci 0)
   pembulatan: '0',   // pembulatan ke atas untuk pembayaran tunai: 0, 100, 500, atau 1000
   lead_time_hari: '3',   // lama barang datang setelah dipesan (untuk saran restok)
-  hari_cakupan: '7'   // pesan sampai stok cukup sekian hari penjualan di atas titik pesan ulang
+  hari_cakupan: '7',   // pesan sampai stok cukup sekian hari penjualan di atas titik pesan ulang
+  kunci_sampai: ''   // pembukuan terkunci sampai tanggal ini (diatur Owner lewat aksi kunci_atur, bukan lewat pengaturan biasa)
 };
 
 /* ---------- Tabel ---------- */
@@ -431,8 +436,11 @@ function sama_(a, b) {   // perbandingan waktu-tetap
 }
 function idBaru_(awalan) { return awalan + Utilities.getUuid().replace(/-/g, '').slice(0, 8).toUpperCase(); }
 
-function audit_(u, aksi, target, detail) {
-  tambahBarisBaru_('audit', [[waktu_(), u ? u.username : '-', u ? u.peran : '-', aksi, teks_(target), teks_(detail)]]);
+function audit_(u, aksi, target, detail) {   // setiap baris dirantai dengan hash berkunci rahasia (lihat MODUL 7)
+  const b = [waktu_(), u ? u.username : '-', u ? u.peran : '-', aksi, teks_(target), teks_(detail)];
+  const k = kepalaAudit_(), h = hashAudit_(k.hash, b);
+  tambahBarisBaru_('audit', [b.concat([h])]);
+  PropertiesService.getScriptProperties().setProperty('AUDIT_HEAD', JSON.stringify({ n: k.n + 1, hash: h }));
 }
 
 /* ---------- Pengaturan toko ---------- */
@@ -504,10 +512,13 @@ function cariSesi_(token) {
 
 /* ---------- Validasi ---------- */
 const USERNAME_OK = /^[a-z0-9._-]{3,20}$/;
-function cekSandi_(s) {
+const SANDI_LEMAH = ['123456', '1234567', '12345678', '123456789', '1234567890', '654321', '111111', '000000', '123123', 'password', 'password1', 'qwerty', 'qwerty123', 'abcdef', 'abc123', 'admin123', 'passw0rd'];
+function cekSandi_(s, username) {
   s = String(s === undefined || s === null ? '' : s);
   if (s.length < 6) return 'sandi_pendek';
   if (s.length > 64) return 'sandi_panjang';
+  if (SANDI_LEMAH.indexOf(s.toLowerCase()) >= 0 || /^(.)\1+$/.test(s)) return 'sandi_lemah';
+  if (username && s.toLowerCase() === String(username).toLowerCase()) return 'sandi_sama_username';
   return '';
 }
 function cekNama_(n) { n = teks_(n); return n.length >= 2 && n.length <= 40 ? '' : 'nama_tidak_valid'; }
@@ -525,7 +536,7 @@ function aksiSetupOwner_(p) {
   const uname = teks_(p.username).toLowerCase();
   if (!USERNAME_OK.test(uname)) return { ok: false, galat: 'username_tidak_valid' };
   const gn = cekNama_(p.nama); if (gn) return { ok: false, galat: gn };
-  const gs = cekSandi_(p.sandi); if (gs) return { ok: false, galat: gs };
+  const gs = cekSandi_(p.sandi, uname); if (gs) return { ok: false, galat: gs };
   const g = garam_();
   const o = { id: idBaru_('U'), username: uname, nama: teks_(p.nama), peran: 'owner', hash: hashSandi_(String(p.sandi), g), garam: g,
               aktif: 'ya', dibuat: waktu_(), login_terakhir: waktu_(), wajib_ganti: 'tidak' };
@@ -574,7 +585,7 @@ function aksiGantiSandi_(s, p) {
   const t = bacaBaru_('pengguna');
   const u = t.baris.filter((r) => teks_(r.id) === s.user.id)[0];
   if (!sama_(hashSandi_(String(p.lama || '').slice(0, 64), teks_(u.garam)), teks_(u.hash))) return { ok: false, galat: 'sandi_lama_salah' };
-  const g = cekSandi_(p.baru); if (g) return { ok: false, galat: g };
+  const g = cekSandi_(p.baru, s.user.username); if (g) return { ok: false, galat: g };
   if (String(p.baru) === String(p.lama)) return { ok: false, galat: 'sandi_sama' };
   const garam = garam_();
   u.garam = garam; u.hash = hashSandi_(String(p.baru), garam); u.wajib_ganti = 'tidak';
@@ -605,7 +616,7 @@ function aksiPenggunaSimpan_(s, p) {
     const uname = teks_(d.username).toLowerCase();
     if (!USERNAME_OK.test(uname)) return { ok: false, galat: 'username_tidak_valid' };
     if (t.baris.some((r) => teks_(r.username).toLowerCase() === uname)) return { ok: false, galat: 'username_terpakai' };
-    const gs = cekSandi_(d.sandi); if (gs) return { ok: false, galat: gs };
+    const gs = cekSandi_(d.sandi, uname); if (gs) return { ok: false, galat: gs };
     const g = garam_();
     const o = { id: idBaru_('U'), username: uname, nama: teks_(d.nama), peran: d.peran, hash: hashSandi_(String(d.sandi), g), garam: g,
                 aktif: aktif, dibuat: waktu_(), login_terakhir: '', wajib_ganti: 'ya' };   // wajib ganti sandi saat masuk pertama
@@ -635,7 +646,7 @@ function aksiPenggunaResetSandi_(s, p) {
   const u = t.baris.filter((r) => teks_(r.id) === teks_(p.id))[0];
   if (!u) return { ok: false, galat: 'pengguna_tidak_ada' };
   if (teks_(u.id) === s.user.id) return { ok: false, galat: 'pakai_ganti_sandi' };
-  const g = cekSandi_(p.sandi); if (g) return { ok: false, galat: g };
+  const g = cekSandi_(p.sandi, teks_(u.username)); if (g) return { ok: false, galat: g };
   const garam = garam_();
   u.garam = garam; u.hash = hashSandi_(String(p.sandi), garam); u.wajib_ganti = 'ya';
   tulisBaris_(t, u);
@@ -677,16 +688,6 @@ function aksiPengaturanSimpan_(s, p) {
   return { ok: true, pengaturan: ambilPengaturan_(true) };
 }
 
-function aksiAuditDaftar_(s, p) {
-  const sh = tabBaru_('audit');
-  const batas = Math.min(Math.max(angka_(p.limit) || 100, 1), 500);
-  const n = sh.getLastRow() - 1;
-  if (n < 1) return { ok: true, audit: [] };
-  const awal = Math.max(2, sh.getLastRow() - batas + 1);
-  const nilai = sh.getRange(awal, 1, sh.getLastRow() - awal + 1, 6).getValues().reverse();
-  return { ok: true, audit: nilai.map((r) => ({ waktu: teks_(r[0]), username: teks_(r[1]), peran: teks_(r[2]), aksi: teks_(r[3]), target: teks_(r[4]), detail: teks_(r[5]) })) };
-}
-
 function aksiDashboard_(s) {
   const d = ambilData_(true);
   const batas = angka_(ambilPengaturan_(false).stok_menipis);
@@ -703,12 +704,14 @@ function aksiDashboard_(s) {
     pengguna_aktif: null,
     penjualan_hari_ini: ringkasHariIni_(s.user)
   };
-  if (s.user.peran === 'owner') out.pengguna_aktif = bacaBaru_('pengguna').baris.filter((r) => teks_(r.aktif) === 'ya').length;
+  if (s.user.peran === 'owner') { out.pengguna_aktif = bacaBaru_('pengguna').baris.filter((r) => teks_(r.aktif) === 'ya').length; out.cadangan_terakhir = PropertiesService.getScriptProperties().getProperty('CADANGAN_TERAKHIR') || ''; }
   return out;
 }
 
 /* ---------- Pintu masuk API baru ---------- */
-function apiBaru_(p) {
+function apiBaru_(pAsli) {
+  let p;
+  try { p = bersihkan_(pAsli, 0, teks_(pAsli && pAsli.aksi) === 'gambar_unggah' ? 800000 : 2000); } catch (err) { return { ok: false, galat: 'permintaan_tidak_valid' }; }
   const aksi = teks_(p.aksi);
   const lock = LockService.getScriptLock();
   try { lock.waitLock(20000); } catch (err) { return { ok: false, galat: 'sibuk_coba_lagi' }; }
@@ -718,6 +721,7 @@ function apiBaru_(p) {
     if (aksi === 'login') return aksiLogin_(p);
     const s = cariSesi_(p.token);
     if (!s) return { ok: false, galat: 'sesi_habis' };
+    if (bataskanLaju_(s.user)) return { ok: false, galat: 'terlalu_cepat' };
     const h = HANDLER_[aksi];
     if (!h) return { ok: false, galat: 'aksi_tidak_dikenal' };
     if (h.izin && IZIN[h.izin].indexOf(s.user.peran) < 0) {
@@ -776,7 +780,16 @@ const HANDLER_ = {
   kas_tutup: { izin: 'laporan', jalan: (s, p) => aksiKasTutup_(s, p) },
   kas_riwayat: { izin: 'laporan', jalan: (s, p) => aksiKasRiwayat_(s, p) },
   // Tahap 6: Analitik
-  analitik: { izin: 'laporan', jalan: (s, p) => aksiAnalitik_(s, p) }
+  analitik: { izin: 'laporan', jalan: (s, p) => aksiAnalitik_(s, p) },
+  // Tahap 7: Audit & Keamanan
+  audit_verifikasi: { izin: 'audit', jalan: () => aksiAuditVerifikasi_() },
+  integritas_periksa: { izin: 'audit', jalan: () => aksiIntegritasPeriksa_() },
+  kunci_status: { izin: 'laporan', jalan: (s, p) => aksiKunciStatus_(s, p) },
+  kunci_atur: { izin: 'pengaturan', jalan: (s, p) => aksiKunciAtur_(s, p) },
+  sesi_daftar: { izin: 'pengguna', jalan: () => aksiSesiDaftar_() },
+  sesi_cabut: { izin: 'pengguna', jalan: (s, p) => aksiSesiCabut_(s, p) },
+  cadangan_buat: { izin: 'pengaturan', jalan: (s) => aksiCadanganBuat_(s) },
+  cadangan_daftar: { izin: 'pengaturan', jalan: () => aksiCadanganDaftar_() }
 };
 
 /* ---------- Menu Google Sheets ---------- */
@@ -793,7 +806,10 @@ function resetSandiDarurat() {   // untuk Owner yang lupa kata sandi; hanya bisa
   if (b.getSelectedButton() !== ui.Button.OK) return;
   const uname = a.getResponseText().trim().toLowerCase();
   const sandi = b.getResponseText();
-  if (cekSandi_(sandi)) { ui.alert('Kata sandi tidak valid (6 sampai 64 karakter).'); return; }
+  if (cekSandi_(sandi, uname)) { ui.alert('Kata sandi tidak valid (6 sampai 64 karakter).'); return; }
+  const kunciReset = LockService.getScriptLock();
+  try { kunciReset.waitLock(20000); } catch (err) { ui.alert('Server sedang sibuk. Coba lagi sebentar lagi.'); return; }
+  try {
   const t = bacaBaru_('pengguna');
   const u = t.baris.filter((r) => teks_(r.username).toLowerCase() === uname)[0];
   if (!u) { ui.alert('Username tidak ditemukan.'); return; }
@@ -804,6 +820,7 @@ function resetSandiDarurat() {   // untuk Owner yang lupa kata sandi; hanya bisa
   CacheService.getScriptCache().remove('gagal_' + uname.slice(0, 30));
   audit_({ username: 'editor-sheet', peran: 'sistem' }, 'reset_sandi_darurat', uname, '');
   ui.alert('Kata sandi untuk "' + uname + '" sudah direset.');
+  } finally { kunciReset.releaseLock(); }
 }
 
 /* =====================================================================
@@ -1343,6 +1360,7 @@ function aksiTransaksiBuat_(s, p) {
   });
   tulisMutasi_(antrian);
   tabBaru_('transaksi').getRange(nBaris, KOLOM_BARU.transaksi.indexOf('status') + 1).setValue('selesai');
+  if (s.user.peran !== 'kasir' && h.kotor > 0 && (h.diskon_item + h.diskon_trx) * 100 > h.kotor * cfg.diskon_maks_kasir) audit_(s.user, 'diskon_besar', no, desimal_((h.diskon_item + h.diskon_trx) * 100 / h.kotor, 1) + '% (Rp' + (h.diskon_item + h.diskon_trx) + ') melebihi batas kasir ' + cfg.diskon_maks_kasir + '%');
   const o = barisKeObj_('transaksi', [no, wkt, wkt.slice(0, 10), s.user.username, s.user.nama, jumlahItem, h.kotor, h.diskon_item, h.diskon_trx, h.total, h.pembulatan, h.tagihan,
     metode, bayar, kembali, 'selesai', catatan, idKlien, itemAwal, lines.length, '', '', '', waRef ? 'wa' : 'pos', waRef]);
   const out = hasilTrx_(o, false); out.stok = stokBaru; return out;
@@ -1420,6 +1438,7 @@ function aksiTransaksiBatal_(s, p) {
   const f = trxCari_(teks_(p.no));
   if (!f) return gal_('transaksi_tidak_ada');
   if (teks_(f.o.status) === 'batal') return gal_('sudah_dibatalkan');
+  { const kk = terkunci_(teks_(f.o.tanggal)); if (kk) return galKunci_(teks_(f.o.tanggal), kk); }   // hari sudah dikunci Owner
   const sm = tabBaru_('mutasi'), akhir = sm.getLastRow(), kol = KOLOM_BARU.mutasi;
   const t = tabProduk_(); const idx = {}; t.baris.forEach((r) => { idx[teks_(r.id)] = r; });
   const antrian = []; let kembali = 0, hilang = 0;
@@ -1488,6 +1507,7 @@ function aksiKeuanganCatat_(s, p) {
   const kategori = teks_(d.kategori); if (!KAT_KEU[jenis][kategori]) return gal_('kategori_tidak_valid');
   const tanggal = teks_(d.tanggal);
   if (!tglValid_(tanggal) || tanggal > hariIni_() || selisihHari_(tanggal, hariIni_()) > 731) return gal_('tanggal_tidak_valid');
+  { const kk = terkunci_(tanggal); if (kk) return galKunci_(tanggal, kk); }
   const jumlah = bulat_(d.jumlah, 1, 1000000000); if (jumlah === null) return gal_('jumlah_tidak_valid');
   const metode = teks_(d.metode); if (METODE_BAYAR.indexOf(metode) < 0) return gal_('metode_tidak_valid');
   const ket = teks_(d.keterangan).slice(0, 120);
@@ -1503,6 +1523,7 @@ function aksiKeuanganCatat_(s, p) {
   const r = t.baris.filter((x) => teks_(x.id) === teks_(d.id))[0];
   if (!r) return gal_('entri_tidak_ada');
   if (teks_(r.status) !== 'aktif') return gal_('sudah_dibatalkan');
+  { const kk = terkunci_(teks_(r.tanggal)); if (kk) return galKunci_(teks_(r.tanggal), kk); }   // tanggal lama juga harus belum terkunci
   if (teks_(r.jenis) !== jenis) return gal_('jenis_tidak_valid');   // jenis tidak boleh berubah; batalkan dan buat baru
   const baru = { tanggal: tanggal, kategori: kategori, jumlah: jumlah, metode: metode, keterangan: ket };
   const ubah = selisih_(r, baru, Object.keys(baru));
@@ -1521,6 +1542,7 @@ function aksiKeuanganBatal_(s, p) {
   const r = t.baris.filter((x) => teks_(x.id) === teks_(p.id))[0];
   if (!r) return gal_('entri_tidak_ada');
   if (teks_(r.status) !== 'aktif') return gal_('sudah_dibatalkan');
+  { const kk = terkunci_(teks_(r.tanggal)); if (kk) return galKunci_(teks_(r.tanggal), kk); }
   setelBaru_('keuangan', r._baris, 'status', 'batal'); setelBaru_('keuangan', r._baris, 'batal_alasan', alasan);
   setelBaru_('keuangan', r._baris, 'diubah_oleh', s.user.username); setelBaru_('keuangan', r._baris, 'diubah_waktu', waktu_());
   audit_(s.user, 'keuangan_batal', teks_(r.id) + ' ' + labelKat_(teks_(r.jenis), teks_(r.kategori)), 'Rp' + bulatNum_(r.jumlah) + ' tgl ' + teks_(r.tanggal) + ': ' + alasan);
@@ -1545,7 +1567,7 @@ function aksiKeuanganDaftar_(s, p) {
   list = list.slice(0, 500);
   const aktif = list.filter((x) => x.status === 'aktif');
   const jml = (j) => aktif.filter((x) => x.jenis === j).reduce((a, x) => a + x.jumlah, 0);
-  return { ok: true, dari: rg.dari, sampai: rg.sampai, entri: list, kategori: KAT_KEU, id: p.id || '', total: { pemasukan: jml('pemasukan'), pengeluaran: jml('pengeluaran') } };
+  return { ok: true, kunci_sampai: kunciSampai_(), dari: rg.dari, sampai: rg.sampai, entri: list, kategori: KAT_KEU, id: p.id || '', total: { pemasukan: jml('pemasukan'), pengeluaran: jml('pengeluaran') } };
 }
 
 /* ---------- Pembacaan data untuk laporan (blok baris berurutan menurut waktu) ---------- */
@@ -1676,7 +1698,7 @@ function aksiKasHitung_(s, p) {
   const ada = t.baris.filter((r) => teks_(r.tanggal) === tanggal)[0];
   const sebelum = t.baris.filter((r) => teks_(r.tanggal) < tanggal).sort((a, b) => (teks_(a.tanggal) < teks_(b.tanggal) ? 1 : -1))[0];
   const k = komponenKas_(tanggal);
-  const out = { ok: true, tanggal: tanggal, komponen: k, modal_awal_usulan: sebelum ? bulatNum_(sebelum.kas_hitung) : 0, tutup: null, berubah: false };
+  const out = { ok: true, kunci_sampai: kunciSampai_(), tanggal: tanggal, komponen: k, modal_awal_usulan: sebelum ? bulatNum_(sebelum.kas_hitung) : 0, tutup: null, berubah: false };
   if (ada) {
     out.tutup = tutupObj_(ada);
     out.berubah = out.tutup.penjualan_tunai !== k.penjualan_tunai || out.tutup.pemasukan_tunai !== k.pemasukan_tunai || out.tutup.pengeluaran_tunai !== k.pengeluaran_tunai;   // angka berubah sejak ditutup (mis. transaksi dibatalkan/entri diubah)
@@ -1686,6 +1708,7 @@ function aksiKasHitung_(s, p) {
 function aksiKasTutup_(s, p) {
   const tanggal = teks_(p.tanggal);
   if (!tglValid_(tanggal) || tanggal > hariIni_()) return gal_('tanggal_tidak_valid');
+  { const kk = terkunci_(tanggal); if (kk) return galKunci_(tanggal, kk); }
   const modal = bulat_(p.modal_awal, 0, 1000000000), hitung = bulat_(p.kas_hitung, 0, 1000000000);
   if (modal === null) return gal_('modal_awal_tidak_valid');
   if (hitung === null) return gal_('kas_hitung_tidak_valid');
@@ -1890,4 +1913,270 @@ function aksiAnalitik_(s, p) {
   const rg = rentangAman_(p, geserTgl_(hari, -29)); if (rg.galat) return gal_(rg.galat);
   if (selisihHari_(rg.dari, rg.sampai) + 1 > ANALITIK_MAKS_HARI) return gal_('rentang_analitik_terlalu_panjang');
   const out = hitungAnalitik_(rg.dari, rg.sampai); out.ok = true; return out;
+}
+
+/* =====================================================================
+ * MODUL 7: AUDIT & KEAMANAN
+ * ===================================================================== */
+
+/* ---------- Pembersihan masukan (semua permintaan panel melewati ini) ---------- */
+function bersihkan_(v, dalam, maksStr) {
+  if (dalam > 6) throw new Error('terlalu_dalam');
+  if (typeof v === 'string') {
+    if (v.length > maksStr) throw new Error('terlalu_panjang');
+    return v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');   // buang karakter kontrol; baris baru dan tab tetap
+  }
+  if (Array.isArray(v)) { if (v.length > 500) throw new Error('terlalu_banyak'); return v.map((x) => bersihkan_(x, dalam + 1, maksStr)); }
+  if (v && typeof v === 'object') {
+    const k = Object.keys(v); if (k.length > 100) throw new Error('terlalu_banyak');
+    const o = {}; k.forEach((n) => { if (n === '__proto__' || n === 'constructor' || n === 'prototype') return; o[n] = bersihkan_(v[n], dalam + 1, maksStr); }); return o;
+  }
+  return v;
+}
+function bataskanLaju_(user) {   // maksimal N permintaan per menit per pengguna (bisa diubah lewat properti skrip BATAS_PERMINTAAN_MENIT)
+  const lim = Number(PropertiesService.getScriptProperties().getProperty('BATAS_PERMINTAAN_MENIT')) || 150;
+  const cache = CacheService.getScriptCache(), kk = 'rl_' + user.id + '_' + Math.floor(Date.now() / 60000);
+  const n = Number(cache.get(kk) || 0) + 1; cache.put(kk, String(n), 90);
+  return n > lim;
+}
+
+/* ---------- Log audit tahan-ubah (rantai hash berkunci rahasia) ---------- */
+function rahasiaAudit_() {
+  const pr = PropertiesService.getScriptProperties(); let r = pr.getProperty('AUDIT_RAHASIA');
+  if (!r) { r = Utilities.getUuid() + Utilities.getUuid(); pr.setProperty('AUDIT_RAHASIA', r); }
+  return r;
+}
+const hashAudit_ = (prev, b) => sha_(rahasiaAudit_() + '|' + prev + '|' + b.map((x) => teks_(x)).join('\u241F'));
+function kepalaAudit_() {   // ujung rantai disimpan di properti skrip (tidak bisa diedit dari Sheet)
+  const pr = PropertiesService.getScriptProperties(), j = pr.getProperty('AUDIT_HEAD');
+  if (j) { try { const o = JSON.parse(j); if (o && typeof o.n === 'number') return o; } catch (err) { /* turunkan ulang */ } }
+  const sh = tabBaru_('audit'), akhir = sh.getLastRow(); let n = 0, hash = '';
+  if (akhir > 1) sh.getRange(2, 7, akhir - 1, 1).getValues().forEach((r) => { if (teks_(r[0]) !== '') { n++; hash = teks_(r[0]); } });
+  return { n: n, hash: hash };
+}
+function aksiAuditVerifikasi_() {
+  const sh = tabBaru_('audit'), akhir = sh.getLastRow();
+  const out = { ok: true, aman: true, total: Math.max(0, akhir - 1), berhash: 0, tanpa_hash: 0, rusak: null, ekor: 'cocok' };
+  let prev = '', mulai = false;
+  if (akhir > 1) {
+    const nilai = sh.getRange(2, 1, akhir - 1, 7).getValues();
+    for (let i = 0; i < nilai.length; i++) {
+      const r = nilai[i], b = r.slice(0, 6), h = teks_(r[6]);
+      if (!mulai) { if (h === '') { out.tanpa_hash++; continue; } mulai = true; }
+      if (h === '' || h !== hashAudit_(prev, b)) { out.aman = false; out.rusak = { baris: i + 2, waktu: teks_(r[0]), aksi: teks_(r[3]), jenis: h === '' ? 'hash_hilang' : 'isi_atau_urutan_berubah' }; break; }
+      prev = h; out.berhash++;
+    }
+  }
+  if (out.aman) { const k = kepalaAudit_(); if (k.n !== out.berhash || k.hash !== prev) { out.aman = false; out.ekor = 'tidak_cocok'; } }
+  return out;
+}
+
+function aksiAuditDaftar_(s, p) {
+  const sh = tabBaru_('audit'), akhir = sh.getLastRow();
+  const batas = Math.min(Math.max(angka_(p.limit) || 100, 1), 500);
+  const kosong = { ok: true, audit: [], ada_lagi: false, berikut: 0, opsi: { pengguna: [], aksi: [] } };
+  if (akhir < 2) return kosong;
+  const dari = tglValid_(teks_(p.dari)) ? teks_(p.dari) : '', sampai = tglValid_(teks_(p.sampai)) ? teks_(p.sampai) : '';
+  let awal, n;
+  if (dari || sampai) { const b = blokTanggal_(sh, 1, 10, dari || '0000-00-00', sampai || '9999-12-31', 200000); if (!b) return kosong; awal = b.awal; n = b.n; }
+  else { awal = Math.max(2, akhir - 4999); n = akhir - awal + 1; }
+  const nilai = sh.getRange(awal, 1, n, 7).getValues();
+  const sebelum = angka_(p.sebelum) || 0, pengguna = teks_(p.username), kegiatan = teks_(p.kegiatan), q = teks_(p.q).toLowerCase();   // 'kegiatan' (bukan 'aksi': itu nama perintah API)
+  const hasil = [], optU = {}, optA = {}; let ada = false;
+  for (let i = nilai.length - 1; i >= 0; i--) {
+    const r = nilai[i], baris = awal + i;
+    optU[teks_(r[1])] = 1; optA[teks_(r[3])] = 1;
+    if (ada || (sebelum && baris >= sebelum)) continue;
+    if (pengguna && teks_(r[1]) !== pengguna) continue;
+    if (kegiatan && teks_(r[3]) !== kegiatan) continue;
+    if (q && (teks_(r[1]) + ' ' + teks_(r[3]) + ' ' + teks_(r[4]) + ' ' + teks_(r[5])).toLowerCase().indexOf(q) < 0) continue;
+    if (hasil.length >= batas) { ada = true; continue; }
+    hasil.push({ baris: baris, waktu: teks_(r[0]), username: teks_(r[1]), peran: teks_(r[2]), aksi: teks_(r[3]), target: teks_(r[4]), detail: teks_(r[5]) });
+  }
+  return { ok: true, audit: hasil, ada_lagi: ada, berikut: hasil.length ? hasil[hasil.length - 1].baris : 0, opsi: { pengguna: Object.keys(optU).sort().slice(0, 60), aksi: Object.keys(optA).sort().slice(0, 80) } };
+}
+
+/* ---------- Kunci pembukuan ---------- */
+const kunciSampai_ = () => teks_(ambilPengaturan_(false).kunci_sampai);
+function terkunci_(tanggal) { const k = kunciSampai_(); return k !== '' && teks_(tanggal) <= k ? k : ''; }
+const galKunci_ = (tanggal, k) => ({ ok: false, galat: 'hari_terkunci', tanggal: tanggal, kunci: k });
+function setPengaturan_(kunci, nilai) {
+  const sh = tabBaru_('pengaturan'); let baris = 0;
+  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().forEach((r, i) => { if (teks_(r[0]) === kunci) baris = i + 2; });
+  if (baris) sh.getRange(baris, 2).setNumberFormat('@').setValue(nilai); else sh.appendRow([kunci, nilai]);
+}
+function aksiKunciAtur_(s, p) {
+  const baru = teks_(p.sampai), lama = kunciSampai_();
+  if (baru !== '' && (!tglValid_(baru) || baru >= hariIni_())) return gal_('kunci_tanggal_tidak_valid');   // hanya sampai KEMARIN; hari ini masih berjalan
+  const membuka = baru < lama;   // '' < tanggal juga benar: menghapus kunci = membuka
+  const alasan = teks_(p.alasan).slice(0, 120);
+  if (membuka && alasan.length < 3) return gal_('alasan_buka_kunci_wajib');
+  if (baru === lama) return aksiKunciStatus_(s, {});
+  setPengaturan_('kunci_sampai', baru);
+  audit_(s.user, membuka ? 'kunci_dibuka' : 'kunci_pembukuan', baru || '(tanpa kunci)', (lama || '(tanpa kunci)') + ' -> ' + (baru || '(tanpa kunci)') + (alasan ? ': ' + alasan : ''));
+  return aksiKunciStatus_(s, {});
+}
+function aksiKunciStatus_() {
+  const hari = hariIni_(), kemarin = geserTgl_(hari, -1), awal = geserTgl_(hari, -31);
+  const ada = {}; trxDalamRentang_(awal, kemarin).forEach((o) => { if (teks_(o.status) === 'selesai') ada[teks_(o.tanggal)] = 1; });
+  const tutup = {}; bacaBaru_('tutupkas').baris.forEach((r) => { tutup[teks_(r.tanggal)] = 1; });
+  return { ok: true, kunci_sampai: kunciSampai_(), belum_ditutup: Object.keys(ada).filter((t) => !tutup[t]).sort(), kemarin: kemarin };
+}
+
+/* ---------- Pemeriksaan integritas data ---------- */
+function aksiIntegritasPeriksa_() {
+  const hasil = [], diperiksa = {};
+  const tambah = (kode, judul, status, jumlah, contoh) => hasil.push({ kode: kode, judul: judul, status: status, jumlah: jumlah, contoh: (contoh || []).slice(0, 8) });
+  const rp1 = (n) => 'Rp' + String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const mentah = (v) => Number(v) || 0;   // angka_() memotong angka negatif menjadi 0 sehingga akan MENYEMBUNYIKAN stok negatif; pemeriksaan ini harus membaca nilai apa adanya
+  const produk = bacaTab_('produk').baris, kategori = bacaTab_('kategori').baris, supplier = bacaTab_('supplier').baris;
+  diperiksa.produk = produk.length;
+  const idKat = {}; kategori.forEach((r) => { idKat[teks_(r.id).toLowerCase()] = 1; });
+  const pm = {}; produk.forEach((r) => { pm[teks_(r.id)] = r; });
+  const neg = produk.filter((r) => mentah(r.stok) < 0);
+  tambah('stok_negatif', 'Tidak ada stok negatif', neg.length ? 'gagal' : 'lulus', neg.length, neg.map((r) => teks_(r.nama) + ': ' + mentah(r.stok)));
+  const cnt = {}, cb = {}; produk.forEach((r) => { cnt[teks_(r.id)] = (cnt[teks_(r.id)] || 0) + 1; const b = teks_(r.barcode); if (b) cb[b] = (cb[b] || 0) + 1; });
+  const ganda = Object.keys(cnt).filter((k) => cnt[k] > 1).map((k) => 'ID ' + k).concat(Object.keys(cb).filter((k) => cb[k] > 1).map((k) => 'barcode ' + k));
+  tambah('produk_ganda', 'ID dan barcode produk unik', ganda.length ? 'gagal' : 'lulus', ganda.length, ganda);
+  const yatim = produk.filter((r) => !idKat[teks_(r.kategori).toLowerCase()]).map((r) => teks_(r.nama) + ' (kategori "' + teks_(r.kategori) + '")')
+    .concat(supplier.filter((r) => daftar_(r.kategori).some((k) => !idKat[k])).map((r) => 'supplier ' + teks_(r.nama)));
+  tambah('kategori_yatim', 'Semua produk dan supplier merujuk kategori yang ada', yatim.length ? 'gagal' : 'lulus', yatim.length, yatim);
+  const rugi = produk.filter((r) => mentah(r.harga_jual) < mentah(r.harga_beli));
+  tambah('harga_di_bawah_modal', 'Harga jual tidak di bawah harga modal', rugi.length ? 'peringatan' : 'lulus', rugi.length, rugi.map((r) => teks_(r.nama) + ': jual ' + rp1(mentah(r.harga_jual)) + ' < modal ' + rp1(mentah(r.harga_beli))));
+  const sm = tabBaru_('mutasi'), akhirM = sm.getLastRow(), awalM = Math.max(2, akhirM - 19999), kM = KOLOM_BARU.mutasi;
+  const mut = akhirM > 1 ? sm.getRange(awalM, 1, akhirM - awalM + 1, kM.length).getValues().map((r) => barisKeObj_('mutasi', r)) : [];
+  diperiksa.mutasi = mut.length;
+  const akhirProd = {}, putus = [];
+  mut.forEach((m) => {
+    const id = teks_(m.produk_id); if (!id) return;
+    if (id in akhirProd && akhirProd[id] !== Number(m.stok_sebelum)) putus.push(id + ' (' + teks_(m.id) + ')');
+    if (Number(m.stok_sesudah) !== Number(m.stok_sebelum) + Number(m.jumlah)) putus.push(id + ' hitungan ' + teks_(m.id));
+    akhirProd[id] = Number(m.stok_sesudah);
+  });
+  const beda = Object.keys(akhirProd).filter((id) => pm[id] && mentah(pm[id].stok) !== akhirProd[id]).map((id) => teks_(pm[id].nama) + ': buku mutasi ' + akhirProd[id] + ', stok di Sheet ' + mentah(pm[id].stok));
+  tambah('mutasi_vs_stok', 'Stok di Sheet sama dengan hasil buku mutasi', beda.length ? 'gagal' : 'lulus', beda.length, beda);
+  tambah('mutasi_rantai', 'Rantai buku mutasi tidak terputus', putus.length ? 'gagal' : 'lulus', putus.length, putus);
+  const trx = trxTerakhir_(3000), listO = trx.map((x) => x.o), item = itemPerTrx_(listO);
+  diperiksa.transaksi = trx.length;
+  const salah = [], noC = {}, kC = {}, ganda2 = []; let proses = 0;
+  trx.forEach((x) => {
+    const o = x.o, no = teks_(o.no), n = (v) => Number(v) || 0;
+    noC[no] = (noC[no] || 0) + 1; if (noC[no] === 2) ganda2.push('nomor ' + no);
+    const kk = teks_(o.kasir) + '|' + teks_(o.id_klien); if (teks_(o.id_klien)) { kC[kk] = (kC[kk] || 0) + 1; if (kC[kk] === 2) ganda2.push('permintaan ' + teks_(o.id_klien)); }
+    if (teks_(o.status) === 'proses') proses++;
+    const its = item[no] || [], subItem = its.reduce((a, i) => a + i.subtotal, 0), qtyItem = its.reduce((a, i) => a + i.qty, 0);
+    if (n(o.total) !== n(o.kotor) - n(o.diskon_item) - n(o.diskon_trx)) salah.push(no + ': total ' + n(o.total) + ' != kotor - diskon');
+    else if (n(o.tagihan) !== n(o.total) + n(o.pembulatan)) salah.push(no + ': tagihan != total + pembulatan');
+    else if (teks_(o.metode) === 'tunai' ? n(o.kembali) !== n(o.bayar) - n(o.tagihan) : n(o.bayar) !== n(o.tagihan)) salah.push(no + ': bayar/kembalian tidak cocok');
+    else if (its.length && subItem !== n(o.kotor) - n(o.diskon_item)) salah.push(no + ': jumlah rincian barang ' + subItem + ' != kotor - diskon barang ' + (n(o.kotor) - n(o.diskon_item)));
+    else if (its.length && qtyItem !== n(o.jumlah_item)) salah.push(no + ': jumlah barang tidak cocok');
+    else if (!its.length && n(o.item_n) > 0) salah.push(no + ': rincian barang tidak ditemukan');
+  });
+  tambah('transaksi_hitungan', 'Hitungan setiap transaksi cocok dengan rincian barangnya', salah.length ? 'gagal' : 'lulus', salah.length, salah);
+  tambah('transaksi_ganda', 'Nomor transaksi dan permintaan tidak ganda', ganda2.length ? 'gagal' : 'lulus', ganda2.length, ganda2);
+  tambah('transaksi_proses', 'Tidak ada transaksi tidak tuntas', proses ? 'peringatan' : 'lulus', proses, proses ? [proses + ' transaksi berstatus "proses". Periksa di Kasir > Riwayat'] : []);
+  const refMutTrx = {}; let awalWaktuMut = '';
+  mut.forEach((m) => { if (!awalWaktuMut) awalWaktuMut = teks_(m.waktu); if (teks_(m.jenis) === 'penjualan' && /^TRX-/.test(teks_(m.ref))) refMutTrx[teks_(m.ref)] = 1; });
+  const tanpaMut = trx.filter((x) => teks_(x.o.sumber) !== 'wa' && ['selesai', 'batal'].indexOf(teks_(x.o.status)) >= 0 && teks_(x.o.waktu) >= awalWaktuMut && !refMutTrx[teks_(x.o.no)]).map((x) => teks_(x.o.no));
+  tambah('penjualan_tanpa_mutasi', 'Setiap penjualan punya mutasi stok', tanpaMut.length ? 'peringatan' : 'lulus', tanpaMut.length, tanpaMut.length ? tanpaMut.map((no) => no + ' (wajar bila stok tercatat kosong dan opsi "izinkan" aktif)') : []);
+  const noAda = {}; trx.forEach((x) => { noAda[teks_(x.o.no)] = 1; });
+  const mutYatim = Object.keys(refMutTrx).filter((r) => !noAda[r] && trx.length && r >= teks_(trx[0].o.no));
+  tambah('mutasi_tanpa_transaksi', 'Setiap mutasi penjualan punya transaksi', mutYatim.length ? 'gagal' : 'lulus', mutYatim.length, mutYatim);
+  const tk = bacaBaru_('tutupkas').baris, salahKas = [];
+  tk.forEach((r) => { const n = (v) => Number(v) || 0;
+    if (n(r.kas_seharusnya) !== n(r.modal_awal) + n(r.penjualan_tunai) + n(r.pemasukan_tunai) - n(r.pengeluaran_tunai)) salahKas.push(teks_(r.tanggal) + ': kas seharusnya tidak cocok');
+    else if (n(r.selisih) !== n(r.kas_hitung) - n(r.kas_seharusnya)) salahKas.push(teks_(r.tanggal) + ': selisih tidak cocok'); });
+  diperiksa.tutup_kas = tk.length;
+  tambah('tutup_kas_hitungan', 'Hitungan tutup kas konsisten', salahKas.length ? 'gagal' : 'lulus', salahKas.length, salahKas);
+  const ownerAktif = bacaBaru_('pengguna').baris.filter((r) => teks_(r.peran) === 'owner' && teks_(r.aktif) === 'ya').length;
+  tambah('owner_aktif', 'Ada minimal satu Owner aktif', ownerAktif ? 'lulus' : 'gagal', ownerAktif ? 0 : 1, []);
+  const au = aksiAuditVerifikasi_();
+  tambah('audit_rantai', 'Log audit tidak diubah (rantai keaslian)', au.aman ? 'lulus' : 'gagal', au.aman ? 0 : 1, au.aman ? [] : [au.rusak ? 'baris ' + au.rusak.baris + ' (' + au.rusak.aksi + '): ' + au.rusak.jenis : 'ujung rantai tidak cocok (ada baris yang dihapus dari akhir log)']);
+  const ringkas = { gagal: hasil.filter((h) => h.status === 'gagal').length, peringatan: hasil.filter((h) => h.status === 'peringatan').length, lulus: hasil.filter((h) => h.status === 'lulus').length };
+  return { ok: true, waktu: waktu_(), diperiksa: diperiksa, pemeriksaan: hasil, ringkas: ringkas };
+}
+
+/* ---------- Sesi aktif ---------- */
+function aksiSesiDaftar_() {
+  const sekarang = Date.now(), perUser = {};
+  bacaBaru_('sesi').baris.forEach((r) => { if (Number(r.kedaluwarsa) < sekarang) return; const id = teks_(r.user_id), o = perUser[id] || (perUser[id] = { sesi: 0, terakhir: 0 }); o.sesi++; o.terakhir = Math.max(o.terakhir, Number(r.dibuat) || 0); });
+  const daftar = bacaBaru_('pengguna').baris.map((u) => { const o = perUser[teks_(u.id)] || { sesi: 0, terakhir: 0 };
+    return { id: teks_(u.id), username: teks_(u.username), nama: teks_(u.nama), peran: teks_(u.peran), aktif: teks_(u.aktif) === 'ya', sesi: o.sesi, masuk_terakhir: o.terakhir ? Utilities.formatDate(new Date(o.terakhir), ZONA, 'yyyy-MM-dd HH:mm:ss') : '' }; });
+  return { ok: true, pengguna: daftar };
+}
+function aksiSesiCabut_(s, p) {
+  const u = bacaBaru_('pengguna').baris.filter((r) => teks_(r.id) === teks_(p.id))[0];
+  if (!u) return gal_('pengguna_tidak_ada');
+  cabutSesiUser_(teks_(u.id), teks_(u.id) === s.user.id ? s.hash : '');   // untuk akun sendiri, sesi yang sedang dipakai dipertahankan
+  audit_(s.user, 'sesi_cabut', teks_(u.username), teks_(u.id) === s.user.id ? 'perangkat lain' : 'semua perangkat');
+  return aksiSesiDaftar_();
+}
+
+/* ---------- Cadangan (salinan Spreadsheet ke Google Drive) ---------- */
+const JUMLAH_CADANGAN = 30;
+const AWALAN_CADANGAN = 'Cadangan Warung Ucox ';
+function folderCadangan_() {
+  const props = PropertiesService.getScriptProperties(), id = props.getProperty('FOLDER_CADANGAN');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (err) { /* folder terhapus: buat ulang */ } }
+  const f = DriveApp.createFolder('Warung Ucox - Cadangan'); props.setProperty('FOLDER_CADANGAN', f.getId()); return f;
+}
+function buatCadangan_(cara, user) {
+  const folder = folderCadangan_(), w = waktu_();
+  const nama = AWALAN_CADANGAN + w.slice(0, 10) + ' ' + w.slice(11, 16).replace(':', '') + ' (' + cara + ')';
+  const salin = DriveApp.getFileById(SpreadsheetApp.getActive().getId()).makeCopy(nama, folder);
+  PropertiesService.getScriptProperties().setProperty('CADANGAN_TERAKHIR', w);
+  const semua = [], it = folder.getFiles();
+  while (it.hasNext()) { const f = it.next(); if (f.getName().indexOf(AWALAN_CADANGAN) === 0) semua.push({ f: f, t: f.getDateCreated().getTime() }); }
+  semua.sort((a, b) => b.t - a.t);
+  let dibuang = 0; semua.slice(JUMLAH_CADANGAN).forEach((x) => { x.f.setTrashed(true); dibuang++; });   // hanya salinan kita sendiri yang dibuang
+  audit_(user, cara === 'otomatis' ? 'cadangan_otomatis' : 'cadangan_buat', nama, dibuang ? dibuang + ' cadangan lama dibuang (simpan ' + JUMLAH_CADANGAN + ' terbaru)' : '');
+  return { nama: nama, id: salin.getId(), url: salin.getUrl(), waktu: w, dibuang: dibuang };
+}
+function aksiCadanganBuat_(s) {
+  try { const c = buatCadangan_('manual', s.user); return Object.assign({ ok: true }, c); } catch (err) { return gal_('drive_belum_diizinkan'); }
+}
+function aksiCadanganDaftar_() {
+  const daftar = []; let otomatis = null;
+  try { const it = folderCadangan_().getFiles(); while (it.hasNext()) { const f = it.next(); if (f.getName().indexOf(AWALAN_CADANGAN) === 0) daftar.push({ nama: f.getName(), id: f.getId(), url: f.getUrl(), t: f.getDateCreated().getTime(), ukuran_kb: Math.round(f.getSize() / 1024) }); } }
+  catch (err) { return gal_('drive_belum_diizinkan'); }
+  daftar.sort((a, b) => b.t - a.t);
+  try { otomatis = ScriptApp.getProjectTriggers().some((t) => t.getHandlerFunction() === 'cadanganOtomatis'); } catch (err) { otomatis = null; }   // null = izin pemicu belum diberikan
+  return { ok: true, cadangan: daftar.slice(0, 40).map((d) => ({ nama: d.nama, id: d.id, url: d.url, waktu: Utilities.formatDate(new Date(d.t), ZONA, 'yyyy-MM-dd HH:mm:ss'), ukuran_kb: d.ukuran_kb })),
+    terakhir: PropertiesService.getScriptProperties().getProperty('CADANGAN_TERAKHIR') || '', otomatis: otomatis, simpan: JUMLAH_CADANGAN };
+}
+function cadanganOtomatis() {   // dijalankan pemicu harian; memakai kunci yang sama agar tidak menyalin di tengah penulisan
+  const lock = LockService.getScriptLock(), sistem = { username: 'sistem', peran: 'sistem' };
+  try { lock.waitLock(60000); } catch (err) { return; }
+  try { buatCadangan_('otomatis', sistem); }
+  catch (err) { try { audit_(sistem, 'cadangan_gagal', '', String(err.message || err).slice(0, 200)); } catch (e2) { /* tidak ada yang bisa dilakukan */ } }
+  finally { lock.releaseLock(); }
+}
+function pasangCadanganHarian() {
+  ScriptApp.getProjectTriggers().forEach((t) => { if (t.getHandlerFunction() === 'cadanganOtomatis') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('cadanganOtomatis').timeBased().everyDays(1).atHour(2).create();
+  SpreadsheetApp.getUi().alert('Cadangan otomatis aktif: setiap hari sekitar pukul 02.00 salinan Spreadsheet disimpan di folder "Warung Ucox - Cadangan" di Google Drive (disimpan ' + JUMLAH_CADANGAN + ' terbaru).');
+}
+function lepasCadanganHarian() {
+  ScriptApp.getProjectTriggers().forEach((t) => { if (t.getHandlerFunction() === 'cadanganOtomatis') ScriptApp.deleteTrigger(t); });
+  SpreadsheetApp.getUi().alert('Cadangan otomatis dimatikan.');
+}
+
+/* ---------- Bangun ulang rantai audit (setelah memulihkan data dari cadangan) ---------- */
+function bangunRantaiAudit_() {   // menghitung ulang tanda keaslian SELURUH log dari isi saat ini dan menyimpan ujung rantai baru
+  const sh = tabBaru_('audit'), akhir = sh.getLastRow(); let prev = '', n = 0;
+  if (akhir > 1) {
+    const hs = sh.getRange(2, 1, akhir - 1, 6).getValues().map((r) => { if (teks_(r[0]) === '') return ['']; prev = hashAudit_(prev, r); n++; return [prev]; });
+    sh.getRange(2, 7, hs.length, 1).setNumberFormat('@').setValues(hs);
+  }
+  PropertiesService.getScriptProperties().setProperty('AUDIT_HEAD', JSON.stringify({ n: n, hash: prev }));
+  audit_({ username: 'editor-sheet', peran: 'sistem' }, 'rantai_dibangun_ulang', '', n + ' baris dihitung ulang; perubahan sebelum ini tidak lagi terdeteksi');
+  return n;
+}
+function bangunUlangRantaiAudit() {   // menu Sheets; hanya dijalankan oleh editor Spreadsheet
+  const ui = SpreadsheetApp.getUi();
+  const j = ui.alert('Bangun ulang rantai audit', 'Gunakan HANYA setelah memulihkan data dari cadangan atau setelah Anda sengaja memperbaiki baris log.\n\nSemua tanda keaslian dihitung ulang dari isi log saat ini, sehingga perubahan SEBELUM ini tidak lagi terdeteksi. Kejadian ini dicatat di log. Lanjutkan?', ui.ButtonSet.YES_NO);
+  if (j !== ui.Button.YES) return;
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(30000); } catch (err) { ui.alert('Server sedang sibuk. Coba lagi sebentar lagi.'); return; }
+  try { const n = bangunRantaiAudit_(); ui.alert('Selesai. ' + n + ' baris log dirantai ulang.'); } finally { lock.releaseLock(); }
 }

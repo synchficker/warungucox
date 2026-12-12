@@ -120,12 +120,19 @@ const PESAN = {
   lead_time_tidak_valid: 'Lead time harus angka bulat 1 sampai 60 hari.',
   cakupan_tidak_valid: 'Hari cakupan harus angka bulat 1 sampai 60 hari.',
   rentang_analitik_terlalu_panjang: 'Rentang analitik maksimal 92 hari.',
+  hari_terkunci: 'Tanggal itu sudah dikunci pembukuannya, jadi tidak bisa diubah. Owner dapat membukanya di Lainnya > Keamanan (wajib beralasan).',
+  kunci_tanggal_tidak_valid: 'Tanggal kunci tidak valid. Paling akhir kemarin.',
+  alasan_buka_kunci_wajib: 'Alasan wajib diisi (minimal 3 huruf) untuk membuka atau memundurkan kunci.',
+  sandi_lemah: 'Kata sandi terlalu mudah ditebak (misalnya 123456, password, atau huruf yang sama semua). Pilih yang lain.',
+  sandi_sama_username: 'Kata sandi tidak boleh sama dengan username.',
+  permintaan_tidak_valid: 'Isian terlalu panjang atau tidak wajar. Persingkat lalu coba lagi.',
+  terlalu_cepat: 'Terlalu banyak permintaan dalam satu menit. Tunggu sebentar lalu coba lagi.',
   jaringan: 'Tidak bisa terhubung ke Google Sheets. Periksa internet lalu coba lagi.'
 };
 const pesanGalat = (e) => {
   const dasar = pesanDasar(e); const d = (e && e.data) || {};
   const p = d.produk_id ? ((typeof P !== 'undefined' && P.produk.find((x) => x.id === d.produk_id)) || (typeof M !== 'undefined' && M.produk.find((x) => x.id === d.produk_id)) || null) : null;
-  return dasar + (p ? ` (${p.nama})` : '') + (d.tersedia !== undefined ? ` Stok tersedia: ${d.tersedia}.` : '') + (d.maks !== undefined ? ` Batas diskon: ${d.maks}%.` : '') + (d.tagihan !== undefined ? ` Tagihan: ${rp(d.tagihan)}.` : '');
+  return dasar + (p ? ` (${p.nama})` : '') + (d.tersedia !== undefined ? ` Stok tersedia: ${d.tersedia}.` : '') + (d.maks !== undefined ? ` Batas diskon: ${d.maks}%.` : '') + (d.tagihan !== undefined ? ` Tagihan: ${rp(d.tagihan)}.` : '') + (d.kunci ? ` Terkunci sampai ${typeof tglPanjang === 'function' ? tglPanjang(d.kunci) : d.kunci}.` : '');
 };
 const pesanDasar = (e) => PESAN[e && e.kode] || (e && e.kode && e.kode.startsWith('galat_server') ? 'Server menolak permintaan: ' + e.kode.replace('galat_server: ', '') : 'Terjadi kesalahan. Coba lagi.');
 

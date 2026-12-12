@@ -7,7 +7,7 @@ const MODUL = [
   { no: 4, nama: 'Point of Sale', info: 'Keranjang, scanner, diskon, pembayaran, struk', status: 'aktif' },
   { no: 5, nama: 'Keuangan', info: 'Pengeluaran, pemasukan, laba, tutup kas', status: 'aktif' },
   { no: 6, nama: 'Analitik', info: 'Tren, terlaris, ABC, restok, titik impas', status: 'aktif' },
-  { no: 7, nama: 'Audit & Keamanan', info: 'Log lengkap, penguncian, backup', status: 'next' }
+  { no: 7, nama: 'Audit & Keamanan', info: 'Log tahan-ubah, integritas, kunci, cadangan', status: 'aktif' }
 ];
 const STATUS_MODUL = {
   aktif: ['Aktif', 'bg-langit/15 text-biru'],
@@ -54,6 +54,8 @@ VIEW.dashboard = {
         ${kotakStat(p.peran === 'kasir' ? 'Transaksi saya hari ini' : 'Transaksi hari ini', d.penjualan_hari_ini.jumlah, 'receipt')}
         ${kotakStat(p.peran === 'kasir' ? 'Penjualan saya' : 'Penjualan hari ini', rp(d.penjualan_hari_ini.total), 'banknote', 'bg-white', true)}
       </div>
+      ${p.peran === 'owner' && d.cadangan_terakhir !== undefined && (() => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d.cadangan_terakhir || ''); return !m || (Date.now() - new Date(+m[1], +m[2] - 1, +m[3]).getTime()) / 86400000 > 7; })()
+        ? `<button type="button" data-aksi="pindah" data-ke="keamanan" class="flex w-full items-start gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-left text-sm font-semibold text-amber-900 ring-1 ring-amber-200">${ic('database-backup', 'mt-0.5 h-5 w-5 shrink-0')}<span>${d.cadangan_terakhir ? 'Cadangan terakhir sudah lebih dari 7 hari.' : 'Data toko belum pernah dicadangkan.'} Ketuk untuk membuat cadangan.</span></button>` : ''}
       ${S.izin.includes('pos') ? `<button type="button" data-aksi="pindah" data-ke="pos" class="flex w-full items-center justify-center gap-2 rounded-full bg-biru py-3 font-extrabold text-white">${ic('shopping-cart', 'w-5 h-5')} Buka kasir</button>` : ''}
       <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
         ${kotakStat('Produk', d.jumlah_produk, 'package')}

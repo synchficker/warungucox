@@ -125,7 +125,7 @@ function isiCatatan() {
     return `<li><button type="button" data-aksi="ku-edit" data-id="${esc(x.id)}" class="flex w-full items-center gap-3 py-3 text-left ${batal ? 'opacity-50' : ''}">
       <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full ${keluar ? 'bg-tomat/10 text-tomat' : 'bg-emerald-100 text-emerald-700'}">${ic(keluar ? 'arrow-up-right' : 'arrow-down-left', 'w-5 h-5')}</span>
       <span class="min-w-0 flex-1"><span class="block truncate text-sm font-bold">${esc((r.kategori[x.jenis][x.kategori] || [x.kategori])[0])}${x.keterangan ? ` <span class="font-normal text-stone-500">&middot; ${esc(x.keterangan)}</span>` : ''}</span>
-        <span class="block text-xs text-stone-500">${esc(tglPanjang(x.tanggal))} &middot; ${esc(METODE_KU[x.metode] || x.metode)} &middot; ${esc(x.oleh)}</span></span>
+        <span class="block text-xs text-stone-500">${esc(tglPanjang(x.tanggal))}${r.kunci_sampai && x.tanggal <= r.kunci_sampai ? ` ${ic('lock-keyhole', 'inline h-3 w-3 align-text-top')}` : ''} &middot; ${esc(METODE_KU[x.metode] || x.metode)} &middot; ${esc(x.oleh)}</span></span>
       <span class="shrink-0 text-right"><span class="block text-sm font-extrabold ${batal ? 'line-through' : keluar ? 'text-tomat' : 'text-emerald-700'}">${keluar ? '-' : '+'}${rp(x.jumlah)}</span>${batal ? '<span class="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-bold text-stone-500">Dibatalkan</span>' : ''}</span></button></li>`;
   }).join('')}</ul>` : kartuKosong('notebook-pen', 'Belum ada catatan', 'Catat pengeluaran toko atau pemasukan di luar penjualan.')}`;
 }
@@ -133,6 +133,7 @@ AKSI['ku-jenis'] = (el) => { KU.jenisF = el.dataset.id; segarKu(); };
 
 function formEntri(e) {
   const baru = !e; const jenis = e ? e.jenis : 'pengeluaran'; const k = KU.kat;
+  const kunci = (KU.entri && KU.entri.kunci_sampai) || '', terkunci = !!(e && kunci && e.tanggal <= kunci), minTgl = kunci ? geserHari(kunci, 1) : '';
   return kepala(baru ? 'Catat kas' : 'Ubah catatan', 'notebook-pen') + `
   <form id="form-entri" data-form="entri" class="flex min-h-0 flex-1 flex-col">
     <div class="space-y-3 overflow-y-auto px-4 py-3">
@@ -143,18 +144,19 @@ function formEntri(e) {
       <label class="block text-sm font-semibold text-stone-600">Kategori
         <select name="kategori" id="kat-entri" class="mt-1 w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-base font-semibold text-stone-800">${opsiKategori(jenis, e ? e.kategori : '')}</select></label>
       <div class="grid grid-cols-2 gap-3">
-        <label class="block text-sm font-semibold text-stone-600">Tanggal<input type="date" name="tanggal" required value="${esc(e ? e.tanggal : hariIniKu())}" max="${hariIniKu()}" class="mt-1 w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-base font-semibold text-stone-800"></label>
+        <label class="block text-sm font-semibold text-stone-600">Tanggal <input type="date" name="tanggal" required value="${esc(e ? e.tanggal : hariIniKu())}" max="${hariIniKu()}" ${minTgl ? `min="${minTgl}"` : ''} class="mt-1 w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-base font-semibold text-stone-800"></label>
         ${kolom('jumlah', 'Jumlah (Rp)', { nilai: e ? e.jumlah : '', mode: 'numeric', maks: 10 })}</div>
       <label class="block text-sm font-semibold text-stone-600">Dibayar lewat
         <select name="metode" class="mt-1 w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-base font-semibold text-stone-800">${Object.entries(METODE_KU).map(([v, n]) => `<option value="${v}" ${e && e.metode === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
         <span class="mt-1 block text-xs font-normal text-stone-500">Hanya yang tunai memengaruhi hitungan kas di laci.</span></label>
       ${kolom('keterangan', 'Keterangan', { nilai: e ? e.keterangan : '', maks: 120, wajib: false, contoh: 'Contoh: token listrik bulan ini' })}
+      ${terkunci ? `<p class="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">${ic('lock-keyhole', 'mt-0.5 h-4 w-4 shrink-0')}<span>Tanggal ini terkunci (pembukuan dikunci sampai ${esc(tglPanjang(kunci))}). Catatan tidak bisa diubah atau dibatalkan.</span></p>` : (minTgl && baru ? `<p class="text-xs text-stone-500">Tanggal sampai ${esc(tglPanjang(kunci))} sudah terkunci.</p>` : '')}
       ${e && e.status === 'batal' ? `<p class="rounded-xl bg-stone-100 px-3 py-2 text-sm text-stone-600">Catatan ini dibatalkan: ${esc(e.batal_alasan)}</p>` : ''}
       <p data-galat role="alert" class="min-h-5 text-sm font-bold text-tomat"></p>
     </div>
     <div class="space-y-2 border-t border-stone-100 px-4 pt-3" style="${kakiStyle}">
-      ${e && e.status === 'batal' ? '' : `<button type="submit" class="w-full rounded-full bg-biru py-3 font-extrabold text-white disabled:opacity-40">${baru ? 'Simpan catatan' : 'Simpan perubahan'}</button>`}
-      <div class="flex gap-2">${!baru && e.status === 'aktif' ? `<button type="button" data-aksi="ku-batal" data-id="${esc(e.id)}" class="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-tomat/40 py-2.5 text-sm font-bold text-tomat">${ic('undo-2', 'w-4 h-4')} Batalkan catatan</button>` : ''}
+      ${(e && e.status === 'batal') || terkunci ? '' : `<button type="submit" class="w-full rounded-full bg-biru py-3 font-extrabold text-white disabled:opacity-40">${baru ? 'Simpan catatan' : 'Simpan perubahan'}</button>`}
+      <div class="flex gap-2">${!baru && e.status === 'aktif' && !terkunci ? `<button type="button" data-aksi="ku-batal" data-id="${esc(e.id)}" class="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-tomat/40 py-2.5 text-sm font-bold text-tomat">${ic('undo-2', 'w-4 h-4')} Batalkan catatan</button>` : ''}
         <button type="button" data-aksi="tutup" class="flex-1 rounded-full py-2.5 text-sm font-bold text-stone-500">Tutup</button></div>
     </div></form>`;
 }
@@ -192,10 +194,12 @@ FORM['entri-batal'] = (form, d) => jalankan(form, 'Membatalkan...', async () => 
 function isiKas() {
   const k = KU.kas; if (!k) return memuatHtml;
   const c = k.komponen, t = k.tutup, modal = t ? t.modal_awal : k.modal_awal_usulan, hitung = t ? t.kas_hitung : '';
+  const terkunci = !!(k.kunci_sampai && KU.tglKas <= k.kunci_sampai);
   const baris = (a, b, kelas = '') => `<div class="flex items-baseline justify-between gap-3 py-1.5 text-sm"><span>${a}</span><span class="${kelas}">${b}</span></div>`;
   return `
   <label class="block text-sm font-semibold text-stone-600">Tanggal
     <input type="date" data-ku-kas="tanggal" value="${esc(KU.tglKas)}" max="${hariIniKu()}" class="mt-1 w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-base font-semibold text-stone-800"></label>
+  ${terkunci ? `<p class="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">${ic('lock-keyhole', 'mt-0.5 h-4 w-4 shrink-0')}<span>Tanggal ini terkunci (pembukuan dikunci sampai ${esc(tglPanjang(k.kunci_sampai))}). Kas tidak bisa ditutup ulang. Owner bisa membuka kunci di Lainnya &gt; Keamanan.</span></p>` : ''}
   ${t ? `<p class="mt-3 flex items-start gap-2 rounded-xl ${k.berubah ? 'bg-jingga/30 text-amber-900' : 'bg-langit/10 text-stone-700'} px-3 py-2 text-sm font-semibold">${ic(k.berubah ? 'triangle-alert' : 'circle-check', 'mt-0.5 h-4 w-4 shrink-0')}
     <span>${k.berubah ? 'Angka tanggal ini berubah sejak ditutup (ada transaksi dibatalkan atau catatan diubah). Periksa lalu tutup ulang.' : `Sudah ditutup ${esc(waktuPendek(t.waktu))} oleh ${esc(t.oleh)}. Anda bisa menutup ulang.`}</span></p>` : ''}
   <form id="form-kas" data-form="kas" class="mt-3 space-y-3 rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(16,24,40,.08)] ring-1 ring-stone-900/5">
@@ -207,7 +211,7 @@ function isiKas() {
     <p id="kas-selisih" class="min-h-5 text-center text-base font-extrabold"></p>
     ${kolom('catatan', 'Catatan selisih', { nilai: t ? t.catatan : '', maks: 150, wajib: false, contoh: 'Wajib bila ada selisih' })}
     <p data-galat role="alert" class="min-h-5 text-sm font-bold text-tomat"></p>
-    <button type="submit" class="w-full rounded-full bg-biru py-3 font-extrabold text-white disabled:opacity-40">${t ? 'Tutup ulang kas' : 'Tutup kas'}</button>
+    ${terkunci ? '' : `<button type="submit" class="w-full rounded-full bg-biru py-3 font-extrabold text-white disabled:opacity-40">${t ? 'Tutup ulang kas' : 'Tutup kas'}</button>`}
   </form>
   <h3 class="mt-5 flex items-center gap-2 font-display text-base font-extrabold">${ic('history', 'w-5 h-5 text-biru')}Riwayat penutupan</h3>
   ${(KU.riwayat || []).length ? `<ul class="mt-2 divide-y divide-stone-100 rounded-2xl bg-white px-4 shadow-[0_1px_3px_rgba(16,24,40,.08)] ring-1 ring-stone-900/5">${KU.riwayat.map((x) => `
