@@ -314,8 +314,7 @@ function renderHeader() {
           class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-stone-600 transition hover:bg-langit/10 hover:text-biru">${ic('history')}</button>
         <button type="button" data-aksi="kelola" class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-biru px-4 py-2 text-sm font-bold text-biru transition hover:bg-biru hover:text-white">
           ${ic('settings-2', 'w-4 h-4')}Kelola</button>`
-          : `<a href="panel.html" class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-biru px-4 py-2 text-sm font-bold text-biru transition hover:bg-biru hover:text-white">
-          ${ic('log-in', 'w-4 h-4')}Panel staf</a>`}
+          : ''}
       </div>
     </div>`;
   icons();
