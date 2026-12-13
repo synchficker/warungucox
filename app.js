@@ -1,25 +1,6 @@
 /* Toko Sembako si Ucox | app.js | Fase 5 + Sinkron Google Sheets (kategori, produk, supplier) | Tampilan: gaya Kitabisa + footer */
 
-const CONFIG = {
-  nama: 'Toko Sembako si Ucox',
-  waNumber: '628989921788',
-  waTampil: '0898-9921-788',
-  lamaBukaMenit: 10,   // PIN berlaku sekian menit sejak aksi terakhir
-  alamat: 'Jl. Curug Raya Gg. Rukun 2 No. 6, Curug, Bojongsari, Kota Depok',
-  pakaiGambar: false,   // ubah ke true setelah foto produk ada di folder img/
-  stokMenipis: 10,      // stok sama atau di bawah angka ini diberi label menipis
-  // Alamat Web App Google Apps Script (berakhiran /exec). Kosong = mode lokal (data hanya di perangkat ini).
-  sheetsUrl: 'https://script.google.com/macros/s/AKfycbxMHcubGtH36bMGORfKVP_SprBmgpW-WBks5Y9ITatIO2z6xpTyKXkiD1d1CGFVOcPjlA/exec',
-  sinkronDetik: 60,     // data diperbarui otomatis tiap sekian detik saat layar terbuka
-  // Tautan media sosial footer. GANTI dengan akun asli toko (sementara masih halaman utama masing-masing situs).
-  sosmed: {
-    facebook:  'https://www.facebook.com/',
-    x:         'https://x.com/',
-    instagram: 'https://www.instagram.com/',
-    tiktok:    'https://www.tiktok.com/',
-    threads:   'https://www.threads.com/'
-  }
-};
+/* CONFIG dipindahkan ke config.js (dipakai bersama oleh halaman toko dan panel staf) */
 
 const KEY_PRODUK = 'ucox_produk';          // perubahan stok dan harga
 const KEY_KERANJANG = 'ucox_keranjang';    // isi keranjang
@@ -82,7 +63,17 @@ function rapikanProduk(p) {
   return o;
 }
 
+function terapkanToko(t) {   // nama, alamat, WhatsApp, batas stok menipis dari tab Pengaturan (diubah Owner lewat panel)
+  if (!t) return false;
+  const baru = { nama: t.nama || CONFIG.nama, alamat: t.alamat || CONFIG.alamat, waNumber: t.waNumber || CONFIG.waNumber,
+                 waTampil: t.waTampil || CONFIG.waTampil, stokMenipis: Number.isFinite(t.stokMenipis) ? t.stokMenipis : CONFIG.stokMenipis };
+  const beda = Object.keys(baru).some((k) => CONFIG[k] !== baru[k]);
+  Object.assign(CONFIG, baru);
+  return beda;
+}
+
 function terapkanData(d, penuh) {   // isi ulang daftar di tempat (variabel global tetap sama)
+  terapkanToko(d.toko);
   CATEGORIES.splice(0, CATEGORIES.length, ...(d.kategori || []));
   PRODUCTS.splice(0, PRODUCTS.length, ...(d.produk || []).map(rapikanProduk));
   SUPPLIERS.splice(0, SUPPLIERS.length, ...(penuh ? (d.supplier || []) : []));
@@ -90,7 +81,8 @@ function terapkanData(d, penuh) {   // isi ulang daftar di tempat (variabel glob
 
 function simpanCache() {
   simpan(KEY_CACHE, { sumber: SHEETS_AKTIF ? 'sheets' : 'lokal', waktu: sinkron.waktu,
-    data: { kategori: CATEGORIES, produk: PRODUCTS, supplier: SUPPLIERS } });
+    data: { kategori: CATEGORIES, produk: PRODUCTS, supplier: SUPPLIERS,
+            toko: { nama: CONFIG.nama, alamat: CONFIG.alamat, waNumber: CONFIG.waNumber, waTampil: CONFIG.waTampil, stokMenipis: CONFIG.stokMenipis } } });
 }
 
 (function muatAwal() {
@@ -146,6 +138,7 @@ function terimaHasil(res, kirim, penuh) {
   }
   const sebelum = JSON.stringify([CATEGORIES, PRODUCTS]);
   const pertama = !sinkron.waktu;
+  const tokoBerubah = terapkanToko(res.data && res.data.toko);
   terapkanData(res.data, penuh);
   antrian.forEach(terapkanOp);   // perubahan yang belum terkirim tetap terlihat
   sinkron.waktu = res.waktu || new Date().toISOString();
@@ -154,6 +147,7 @@ function terimaHasil(res, kirim, penuh) {
   try { localStorage.removeItem(KEY_PRODUK); } catch (e) { /* abaikan */ }
   rapikanKeranjang();
   if (state.kat !== 'semua' && !CATEGORIES.some((k) => k.id === state.kat)) state.kat = 'semua';
+  if (tokoBerubah) { renderHeader(); renderFooter(); }
   if (pertama || JSON.stringify([CATEGORIES, PRODUCTS]) !== sebelum) {
     renderChips(); perbarui(); segarkanKelola();
   }
@@ -863,8 +857,8 @@ function renderFooter() {
       <div class="mt-8 flex flex-col items-center gap-1 border-t border-white/10 pt-4 text-xs text-white/60">
         <p>&copy; ${new Date().getFullYear()} ${esc(CONFIG.nama)}. Hak cipta dilindungi.</p>
         <p id="sync-info"></p>
-        <!-- Gembok: disiapkan untuk akses Panel Login (transparansi 20%). Belum ada aksi. -->
-        <span aria-hidden="true" class="grid h-8 w-8 place-items-center text-white opacity-20">${ic('lock', 'h-4 w-4')}</span>
+        <a href="panel.html" aria-label="Masuk staf toko" title="Masuk staf"
+          class="grid h-8 w-8 place-items-center text-white opacity-20 transition hover:opacity-100">${ic('lock', 'h-4 w-4')}</a>
       </div>
     </div>`;
   icons();
