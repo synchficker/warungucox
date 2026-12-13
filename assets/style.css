@@ -29,12 +29,11 @@
   body.panel #toast { left: 14rem; bottom: 1.5rem !important; }
 }
 
-/* ===== Halaman muka desktop: header, hero, dan kategori rata tengah ===== */
+/* ===== Halaman muka desktop: hero dan kategori rata tengah ===== */
 @media screen and (min-width: 1024px) {
-  body.toko #app-header .wadah { position: relative; justify-content: center; }
-  body.toko #app-header .wadah > .ml-auto { position: absolute; right: 2rem; }
   body.toko .hero .wadah { text-align: center; }
   body.toko .hero .wadah > * { margin-left: auto; margin-right: auto; }
   body.toko .hero ul { justify-content: center; }
   body.toko #chips { justify-content: safe center; }
 }
+body.toko #app-header .wadah { min-height: 4rem; }
