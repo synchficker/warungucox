@@ -9,7 +9,7 @@ const CONFIG = {
   pakaiGambar: false,   // ubah ke true setelah foto produk ada di folder img/
   stokMenipis: 10,      // stok sama atau di bawah angka ini diberi label menipis
   // Alamat Web App Google Apps Script (berakhiran /exec). Kosong = mode lokal (data hanya di perangkat ini).
-  sheetsUrl: 'https://script.google.com/macros/s/AKfycbzgG0t1KGdYQLblIYPmMQbou2PCsuyp_OwETQ3EZpd8snJvntAs-RbcDfzto4jkEfrq/exec',
+  sheetsUrl: 'https://script.google.com/macros/s/AKfycbxMHcubGtH36bMGORfKVP_SprBmgpW-WBks5Y9ITatIO2z6xpTyKXkiD1d1CGFVOcPjlA/exec',
   sinkronDetik: 60,     // data diperbarui otomatis tiap sekian detik saat layar terbuka
   // Tautan media sosial footer. GANTI dengan akun asli toko (sementara masih halaman utama masing-masing situs).
   sosmed: {
