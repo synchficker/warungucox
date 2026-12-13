@@ -61,9 +61,80 @@ const PESAN = {
   nama_toko_tidak_valid: 'Nama toko harus 2 sampai 60 karakter.',
   wa_tidak_valid: 'Nomor WhatsApp harus berawalan 62, contoh 628123456789.',
   stok_menipis_tidak_valid: 'Batas stok menipis harus angka 0 sampai 9999.',
+  nama_kategori_tidak_valid: 'Nama kategori harus 2 sampai 30 karakter.',
+  nama_kategori_kembar: 'Nama kategori itu sudah ada.',
+  ikon_tidak_valid: 'Nama ikon tidak valid. Pilih dari daftar ikon.',
+  kategori_tidak_ada: 'Kategori tidak ditemukan. Muat ulang halaman lalu coba lagi.',
+  kategori_dipakai: 'Kategori masih dipakai produk. Pindahkan atau hapus produk terkait dulu.',
+  nama_produk_tidak_valid: 'Nama produk harus 2 sampai 60 karakter.',
+  satuan_tidak_valid: 'Satuan wajib diisi (maksimal 15 karakter).',
+  harga_tidak_valid: 'Harga harus berupa angka bulat (rupiah), 0 sampai 100.000.000.',
+  stok_tidak_valid: 'Stok harus angka bulat 0 sampai 1.000.000.',
+  barcode_tidak_valid: 'Barcode harus 6 sampai 14 angka.',
+  barcode_terpakai: 'Barcode itu sudah dipakai produk lain.',
+  produk_kembar: 'Produk dengan nama dan satuan yang sama sudah ada.',
+  produk_tidak_ada: 'Produk tidak ditemukan. Mungkin sudah dihapus oleh pengguna lain.',
+  gambar_tidak_valid: 'Tautan gambar harus diawali https:// dan tanpa tanda kutip.',
+  gambar_kosong: 'Pilih foto dulu.',
+  gambar_terlalu_besar: 'Foto terlalu besar. Coba foto lain.',
+  gambar_format: 'Format foto tidak didukung.',
+  drive_belum_diizinkan: 'Akses Google Drive belum diizinkan. Di Google Sheets, jalankan menu Warung Ucox, Izinkan akses Drive.',
+  nama_supplier_tidak_valid: 'Nama supplier harus 2 sampai 60 karakter.',
+  supplier_kembar: 'Supplier dengan nama itu sudah ada.',
+  supplier_tidak_ada: 'Supplier tidak ditemukan.',
+  telepon_tidak_valid: 'Nomor telepon hanya boleh angka, spasi, +, -, dan tanda kurung.',
+  termin_tidak_valid: 'Termin bayar harus 0 sampai 365 hari.',
+  aksi_tidak_dikenal: 'Fitur ini belum tersedia di server. Pastikan Code.gs terbaru sudah di-deploy (New version).',
+  item_kosong: 'Tambahkan minimal satu barang.',
+  item_terlalu_banyak: 'Maksimal 50 barang per penerimaan.',
+  item_kembar: 'Ada barang yang dimasukkan dua kali. Gabungkan jumlahnya.',
+  jumlah_tidak_valid: 'Jumlah harus angka bulat lebih dari 0.',
+  stok_melebihi_batas: 'Stok akan melebihi batas 1.000.000.',
+  stok_tidak_cukup: 'Stok tidak cukup untuk dikurangi sebanyak itu.',
+  jenis_tidak_valid: 'Pilih jenis penyesuaian.',
+  catatan_wajib: 'Catatan wajib diisi (minimal 3 huruf) untuk jenis ini.',
+  tidak_ada_perubahan: 'Hasil hitung sama dengan stok saat ini. Tidak ada yang diubah.',
+  stok_min_tidak_valid: 'Stok minimum harus angka 0 sampai 100.000, atau kosongkan untuk memakai batas toko.',
+  keranjang_kosong: 'Keranjang masih kosong.',
+  metode_tidak_valid: 'Metode pembayaran tidak valid.',
+  bayar_tidak_valid: 'Jumlah uang yang diterima tidak valid.',
+  bayar_kurang: 'Uang yang diterima kurang dari tagihan.',
+  diskon_tidak_valid: 'Diskon tidak valid (melebihi harga atau bukan angka bulat).',
+  diskon_melebihi_batas: 'Diskon melebihi batas kasir. Minta Admin atau Owner untuk memprosesnya.',
+  diskon_maks_tidak_valid: 'Batas diskon kasir harus angka bulat 0 sampai 100.',
+  pembulatan_tidak_valid: 'Pembulatan harus 0, 100, 500, atau 1.000.',
+  id_klien_tidak_valid: 'Permintaan transaksi tidak valid. Muat ulang halaman lalu coba lagi.',
+  transaksi_tidak_tuntas: 'Transaksi sebelumnya belum tuntas diproses. Hubungi Owner atau Admin sebelum mengulang.',
+  transaksi_tidak_ada: 'Transaksi tidak ditemukan.',
+  sudah_dibatalkan: 'Transaksi ini sudah dibatalkan.',
+  tanggal_tidak_valid: 'Tanggal tidak valid. Tidak boleh di masa depan atau lebih dari 2 tahun lalu.',
+  keterangan_wajib: 'Keterangan wajib diisi (minimal 3 huruf) untuk kategori "Lain-lain".',
+  kategori_tidak_valid: 'Kategori tidak valid.',
+  entri_tidak_ada: 'Catatan tidak ditemukan.',
+  rentang_tidak_valid: 'Rentang tanggal tidak valid.',
+  rentang_terlalu_panjang: 'Rentang tanggal maksimal 366 hari.',
+  modal_awal_tidak_valid: 'Modal awal harus angka bulat (rupiah).',
+  kas_hitung_tidak_valid: 'Uang tunai di laci harus angka bulat (rupiah).',
+  catatan_selisih_wajib: 'Kas tidak sama dengan yang seharusnya. Isi catatan penyebab selisih.',
+  pesanan_wa_tidak_ada: 'Pesanan WhatsApp itu tidak ditemukan atau sudah diproses (dicatat atau dibatalkan).',
+  lead_time_tidak_valid: 'Lead time harus angka bulat 1 sampai 60 hari.',
+  cakupan_tidak_valid: 'Hari cakupan harus angka bulat 1 sampai 60 hari.',
+  rentang_analitik_terlalu_panjang: 'Rentang analitik maksimal 92 hari.',
+  hari_terkunci: 'Tanggal itu sudah dikunci pembukuannya, jadi tidak bisa diubah. Owner dapat membukanya di Lainnya > Keamanan (wajib beralasan).',
+  kunci_tanggal_tidak_valid: 'Tanggal kunci tidak valid. Paling akhir kemarin.',
+  alasan_buka_kunci_wajib: 'Alasan wajib diisi (minimal 3 huruf) untuk membuka atau memundurkan kunci.',
+  sandi_lemah: 'Kata sandi terlalu mudah ditebak (misalnya 123456, password, atau huruf yang sama semua). Pilih yang lain.',
+  sandi_sama_username: 'Kata sandi tidak boleh sama dengan username.',
+  permintaan_tidak_valid: 'Isian terlalu panjang atau tidak wajar. Persingkat lalu coba lagi.',
+  terlalu_cepat: 'Terlalu banyak permintaan dalam satu menit. Tunggu sebentar lalu coba lagi.',
   jaringan: 'Tidak bisa terhubung ke Google Sheets. Periksa internet lalu coba lagi.'
 };
-const pesanGalat = (e) => PESAN[e && e.kode] || (e && e.kode && e.kode.startsWith('galat_server') ? 'Server menolak permintaan: ' + e.kode.replace('galat_server: ', '') : 'Terjadi kesalahan. Coba lagi.');
+const pesanGalat = (e) => {
+  const dasar = pesanDasar(e); const d = (e && e.data) || {};
+  const p = d.produk_id ? ((typeof P !== 'undefined' && P.produk.find((x) => x.id === d.produk_id)) || (typeof M !== 'undefined' && M.produk.find((x) => x.id === d.produk_id)) || null) : null;
+  return dasar + (p ? ` (${p.nama})` : '') + (d.tersedia !== undefined ? ` Stok tersedia: ${d.tersedia}.` : '') + (d.maks !== undefined ? ` Batas diskon: ${d.maks}%.` : '') + (d.tagihan !== undefined ? ` Tagihan: ${rp(d.tagihan)}.` : '') + (d.kunci ? ` Terkunci sampai ${typeof tglPanjang === 'function' ? tglPanjang(d.kunci) : d.kunci}.` : '');
+};
+const pesanDasar = (e) => PESAN[e && e.kode] || (e && e.kode && e.kode.startsWith('galat_server') ? 'Server menolak permintaan: ' + e.kode.replace('galat_server: ', '') : 'Terjadi kesalahan. Coba lagi.');
 
 /* ---------- API ke Google Apps Script ---------- */
 async function api(aksi, data = {}) {
@@ -77,7 +148,7 @@ async function api(aksi, data = {}) {
     const err = new Error('jaringan'); err.kode = 'jaringan'; throw err;
   } finally { clearTimeout(batas); }
   if (!j || !j.ok) {
-    const err = new Error((j && j.galat) || 'server'); err.kode = (j && j.galat) || 'server';
+    const err = new Error((j && j.galat) || 'server'); err.kode = (j && j.galat) || 'server'; err.data = j || {};
     if (err.kode === 'sesi_habis' && S.pengguna) keluarLokal(PESAN.sesi_habis);
     throw err;
   }
@@ -106,7 +177,7 @@ $('modal').addEventListener('click', (e) => { if (e.target === e.currentTarget) 
 
 const kolom = (nama, label, o = {}) => `
   <label class="block text-sm font-semibold text-stone-600">${label}
-    <input name="${nama}" type="${o.tipe || 'text'}" ${o.wajib === false ? '' : 'required'} value="${esc(o.nilai || '')}" placeholder="${esc(o.contoh || '')}"
+    <input name="${nama}" type="${o.tipe || 'text'}" ${o.wajib === false ? '' : 'required'} value="${esc(o.nilai ?? '')}" placeholder="${esc(o.contoh || '')}"
       autocomplete="${o.auto || 'off'}" ${o.mode ? `inputmode="${o.mode}"` : ''} ${o.maks ? `maxlength="${o.maks}"` : ''} ${o.min ? `minlength="${o.min}"` : ''}
       ${o.nonaktif ? 'disabled' : ''} autocapitalize="none" spellcheck="false"
       class="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2.5 text-base font-semibold text-stone-800 disabled:bg-stone-100 disabled:text-stone-500">
@@ -160,7 +231,7 @@ const bolehLihat = (v) => !v.izin || S.izin.includes(v.izin);
 function renderHeader() {
   const nama = (S.toko && S.toko.nama_toko) || CONFIG.nama;
   $('p-header').innerHTML = `
-    <div class="mx-auto flex max-w-[480px] items-center gap-3 px-4 py-3 md:max-w-3xl">
+    <div class="mx-auto flex max-w-[480px] items-center gap-3 px-4 py-3 md:max-w-3xl lg:max-w-6xl">
       <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-biru text-white">${ic('store', 'w-6 h-6')}</span>
       <div class="min-w-0">
         <h1 class="truncate font-display text-lg font-extrabold leading-tight text-biru">${esc(nama)}</h1>
@@ -173,15 +244,22 @@ function renderHeader() {
   icons();
 }
 
+function kelompokNav() {
+  const semua = Object.entries(VIEW).filter(([, v]) => v.nav !== false && bolehLihat(v));
+  return { utama: semua.filter(([, v]) => v.grup !== 'lainnya'), lain: semua.filter(([, v]) => v.grup === 'lainnya') };
+}
+
 function renderNav() {
-  const daftar = Object.entries(VIEW).filter(([, v]) => v.nav !== false && bolehLihat(v));
+  const { utama, lain } = kelompokNav();
+  const item = utama.slice();
+  if (lain.length === 1) item.push(lain[0]); else if (lain.length) item.push(['lainnya', VIEW.lainnya]);   // halaman sekunder dikumpulkan di "Lainnya"
   const nav = $('p-nav');
   nav.classList.toggle('hidden', !S.pengguna);
   if (!S.pengguna) return;
   nav.innerHTML = `
-    <div class="mx-auto flex max-w-[480px] items-stretch justify-around border-t border-stone-200 bg-white px-2 pt-1.5 shadow-[0_-4px_16px_rgba(16,24,40,.06)] md:max-w-3xl">
-      ${daftar.map(([k, v]) => {
-        const aktif = k === S.rute;
+    <div class="mx-auto flex max-w-[480px] items-stretch justify-around border-t border-stone-200 bg-white px-2 pt-1.5 shadow-[0_-4px_16px_rgba(16,24,40,.06)] md:max-w-3xl lg:max-w-6xl">
+      ${item.map(([k, v]) => {
+        const aktif = k === S.rute || (k === 'lainnya' && lain.some(([n]) => n === S.rute));
         return `<button type="button" data-aksi="pindah" data-ke="${k}" aria-current="${aktif ? 'page' : 'false'}"
           class="flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-bold transition ${aktif ? 'text-biru' : 'text-stone-500 hover:bg-latar'}">
           <span class="grid h-7 w-12 place-items-center rounded-full transition ${aktif ? 'bg-langit/15' : ''}">${ic(v.ikon, 'w-5 h-5')}</span>${esc(v.judul)}</button>`;
@@ -189,6 +267,21 @@ function renderNav() {
     </div>`;
   icons();
 }
+
+VIEW.lainnya = {
+  judul: 'Lainnya', ikon: 'ellipsis', nav: false,
+  async html() {
+    const { lain } = kelompokNav();
+    return `<div class="mx-auto max-w-[480px] px-4 pt-5 md:max-w-3xl">
+      <h2 class="font-display text-xl font-extrabold">Menu lainnya</h2>
+      <ul class="mt-3 divide-y divide-stone-100 rounded-2xl bg-white px-4 shadow-[0_1px_3px_rgba(16,24,40,.08)] ring-1 ring-stone-900/5">
+        ${lain.map(([k, v]) => `<li><button type="button" data-aksi="pindah" data-ke="${k}" class="flex w-full items-center gap-3 py-3.5 text-left">
+          <span class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-langit/15 text-biru">${ic(v.ikon, 'w-5 h-5')}</span>
+          <span class="min-w-0 flex-1"><span class="block text-sm font-bold">${esc(v.judulPanjang || v.judul)}</span><span class="block text-xs text-stone-500">${esc(v.info || '')}</span></span>
+          ${ic('chevron-right', 'h-4 w-4 shrink-0 text-stone-400')}</button></li>`).join('')}
+      </ul></div>`;
+  }
+};
 AKSI.pindah = (el) => { if (location.hash === '#' + el.dataset.ke) tampilRute(); else location.hash = el.dataset.ke; };
 
 async function tampilRute() {

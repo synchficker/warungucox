@@ -309,10 +309,13 @@ function renderHeader() {
       <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-biru text-white">${ic('store', 'w-6 h-6')}</span>
       <h1 class="font-display text-lg font-extrabold leading-tight text-biru">${CONFIG.nama}</h1>
       <div class="ml-auto flex items-center gap-2">
-        <button type="button" data-aksi="buka-riwayat" aria-label="Riwayat penjualan" title="Riwayat penjualan"
+        ${CONFIG.menuLamaAktif
+          ? `<button type="button" data-aksi="buka-riwayat" aria-label="Riwayat penjualan" title="Riwayat penjualan"
           class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-stone-600 transition hover:bg-langit/10 hover:text-biru">${ic('history')}</button>
         <button type="button" data-aksi="kelola" class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-biru px-4 py-2 text-sm font-bold text-biru transition hover:bg-biru hover:text-white">
-          ${ic('settings-2', 'w-4 h-4')}Kelola</button>
+          ${ic('settings-2', 'w-4 h-4')}Kelola</button>`
+          : `<a href="panel.html" class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-biru px-4 py-2 text-sm font-bold text-biru transition hover:bg-biru hover:text-white">
+          ${ic('log-in', 'w-4 h-4')}Panel staf</a>`}
       </div>
     </div>`;
   icons();
@@ -356,8 +359,9 @@ function kartu(p) {
   const kat = CATEGORIES.find((k) => k.id === p.kategori) || {};
   const ikon = ikonAda(kat.ikon || 'package') ? (kat.ikon || 'package') : 'package';
   const s = labelStok(p.stok);
-  const foto = CONFIG.pakaiGambar
-    ? `<img src="${p.gambar}" alt="" loading="lazy" onerror="this.remove()" class="absolute inset-0 h-full w-full object-cover">`
+  const adaFoto = p.gambar && (CONFIG.pakaiGambar || /^https:\/\//.test(p.gambar));   // foto unggahan panel (tautan https) otomatis tampil
+  const foto = adaFoto
+    ? `<img src="${String(p.gambar).replace(/[&"'<>]/g, '')}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" class="absolute inset-0 h-full w-full object-cover">`
     : '';
   const aksi = p.stok <= 0 ? '' : (keranjang[p.id]
     ? stepper(p, 'mt-3 justify-between')
@@ -458,8 +462,8 @@ function renderKeranjang() {
         <a href="https://wa.me/${CONFIG.waNumber}?text=${encodeURIComponent(pesan)}" target="_blank" rel="noopener"
           class="flex w-full items-center justify-center gap-2 rounded-full bg-jingga py-3 font-extrabold text-stone-900">
           ${ic('message-circle')} Pesan via WhatsApp</a>
-        <button type="button" data-aksi="kasir" class="flex w-full items-center justify-center gap-2 rounded-full border border-biru py-2.5 text-sm font-bold text-biru">
-          ${ic('lock', 'w-4 h-4')} Kasir: selesaikan dan kirim struk</button>
+        ${CONFIG.menuLamaAktif ? `<button type="button" data-aksi="kasir" class="flex w-full items-center justify-center gap-2 rounded-full border border-biru py-2.5 text-sm font-bold text-biru">
+          ${ic('lock', 'w-4 h-4')} Kasir: selesaikan dan kirim struk</button>` : ''}
         <button type="button" data-aksi="kosongkan" class="w-full rounded-full py-2 text-sm font-bold text-tomat">Kosongkan keranjang</button>
       </div>`;
   }
@@ -498,6 +502,7 @@ function renderKelola() {
       <input id="cari-kelola" type="search" autocomplete="off" placeholder="Cari produk" value="${esc(kelolaQ)}"
         class="w-full rounded-full border border-stone-200 px-4 py-2.5">
     </div>
+    <p class="mx-4 mt-2 rounded-xl bg-langit/10 px-3 py-2 text-xs text-stone-700">${ic('info', 'mr-1 inline h-3.5 w-3.5 align-text-bottom')}Untuk barang masuk, penyesuaian stok, dan riwayat mutasi, pakai <a href="panel.html#stok" class="font-bold text-biru underline">Panel Staf &rsaquo; Stok</a>. Perubahan stok dari menu ini tetap tercatat di riwayat.</p>
     <div id="daftar-kelola" class="overflow-y-auto px-4">${daftarKelola()}</div>
     <div class="border-t border-stone-100 px-4 pt-2" style="${kakiStyle}">
       ${SHEETS_AKTIF ? '<p id="status-sinkron" class="text-xs text-stone-500" aria-live="polite"></p>'

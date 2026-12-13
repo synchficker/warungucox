@@ -32,7 +32,7 @@ function isiDaftarPengguna() {
 }
 
 VIEW.pengguna = {
-  judul: 'Pengguna', ikon: 'users', izin: 'pengguna',
+  judul: 'Pengguna', ikon: 'users', izin: 'pengguna', grup: 'lainnya', info: 'Akun staf dan hak akses',
   async html() { const r = await api('pengguna_daftar'); daftarPengguna = r.pengguna; return isiDaftarPengguna(); }
 };
 const segarkanPengguna = (list) => {

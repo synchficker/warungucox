@@ -1,7 +1,7 @@
 /* Warung Ucox | panel/account.js | Akun saya: profil, ganti kata sandi, keluar (semua peran) */
 
 VIEW.akun = {
-  judul: 'Akun', ikon: 'circle-user-round',
+  judul: 'Akun', ikon: 'circle-user-round', grup: 'lainnya', judulPanjang: 'Akun saya', info: 'Profil, kata sandi, keluar',
   async html() {
     const p = S.pengguna;
     return `
