@@ -10,3 +10,31 @@
     #chips { cursor: grab; }
     #chips.menggeser, #chips.menggeser button { cursor: grabbing; }
     :focus-visible { outline: 3px solid #0F78B0; outline-offset: 2px; }
+
+/* ===== Tata letak responsif ===== */
+.wadah { width: 100%; max-width: 72rem; margin-inline: auto; padding-inline: 1rem; }
+@media (min-width: 768px) { .wadah { padding-inline: 2rem; } }
+
+/* HP: isian 16px supaya iPhone tidak memperbesar layar saat mengetik */
+@media (max-width: 767px) { input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; } }
+
+/* Desktop: menu panel pindah dari bawah ke samping kiri */
+@media screen and (min-width: 1024px) {
+  body.panel:has(#p-nav:not(.hidden)) #app-shell { padding-left: 14rem; }
+  body.panel #p-nav { top: 0; right: auto; width: 14rem; background: #fff; border-right: 1px solid #e7e5e4; }
+  body.panel #p-nav > div { flex-direction: column; justify-content: flex-start; gap: .25rem; max-width: none; padding: 1rem .75rem; border: 0; box-shadow: none; }
+  body.panel #p-nav button { flex: none; flex-direction: row; gap: .5rem; padding: .5rem; font-size: .875rem; text-align: left; }
+  body.panel #p-main { padding-bottom: 2.5rem; }
+  body.panel #p-main .md\:max-w-3xl { max-width: 56rem; }
+  body.panel #toast { left: 14rem; bottom: 1.5rem !important; }
+}
+
+/* ===== Halaman muka desktop: header, hero, dan kategori rata tengah ===== */
+@media screen and (min-width: 1024px) {
+  body.toko #app-header .wadah { position: relative; justify-content: center; }
+  body.toko #app-header .wadah > .ml-auto { position: absolute; right: 2rem; }
+  body.toko .hero .wadah { text-align: center; }
+  body.toko .hero .wadah > * { margin-left: auto; margin-right: auto; }
+  body.toko .hero ul { justify-content: center; }
+  body.toko #chips { justify-content: safe center; }
+}
