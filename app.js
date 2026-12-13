@@ -221,7 +221,7 @@ function renderSinkron() {
   const el = $('sync-banner');
   el.classList.toggle('hidden', !pesan);
   el.innerHTML = pesan ? `
-    <div class="mx-auto flex max-w-[480px] items-center gap-2 bg-jingga/30 px-4 py-2 text-sm font-semibold text-amber-900">
+    <div class="wadah flex items-center gap-2 bg-jingga/30 py-2 text-sm font-semibold text-amber-900">
       ${ic(ikon, 'w-4 h-4 shrink-0')}<span class="min-w-0 flex-1">${esc(pesan)}</span>
       ${tombol ? `<button type="button" data-aksi="${tombol[0]}" class="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-bold text-biru">${tombol[1]}</button>` : ''}
     </div>` : '';
@@ -305,7 +305,7 @@ function filterProduk() {
 /* ---------- Render: header, chip, grid ---------- */
 function renderHeader() {
   $('app-header').innerHTML = `
-    <div class="mx-auto flex max-w-[480px] items-center gap-3 px-4 py-3">
+    <div class="wadah flex items-center gap-3 py-3">
       <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-biru text-white">${ic('store', 'w-6 h-6')}</span>
       <h1 class="font-display text-lg font-extrabold leading-tight text-biru">${CONFIG.nama}</h1>
       <div class="ml-auto flex items-center gap-2">
@@ -836,8 +836,8 @@ function renderFooter() {
       class="grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white transition hover:bg-white hover:text-biru">${s.svg}</a>`).join('');
 
   $('app-footer').innerHTML = `
-    <div class="mx-auto max-w-[480px] px-4 pb-24 pt-10 text-center">
-      <div class="grid gap-8">
+    <div class="wadah pb-24 pt-10 text-center">
+      <div class="grid gap-8 md:grid-cols-3 md:items-start">
         <div class="flex flex-col items-center">
           <div class="flex items-center justify-center gap-2.5">
             <span class="grid h-10 w-10 place-items-center rounded-xl bg-white text-biru">${ic('store', 'w-6 h-6')}</span>

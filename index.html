@@ -16,10 +16,10 @@
   
 </head>
 
-<body class="bg-[#DCE3EA] text-stone-800 font-sans antialiased">
+<body class="toko bg-latar text-stone-800 font-sans antialiased">
 
   <!-- Cangkang selebar layar HP, di tengah layar saat dibuka di komputer -->
-  <div id="app-shell" class="relative mx-auto min-h-screen w-full max-w-[480px] bg-latar shadow-[0_0_40px_rgba(16,24,40,.18)]">
+  <div id="app-shell" class="relative min-h-screen w-full bg-latar">
 
   <header id="app-header" class="sticky top-0 z-20 bg-white shadow-[0_1px_3px_rgba(16,24,40,.08)]"></header>
 
@@ -28,11 +28,11 @@
 
   <!-- Hero + pencarian -->
   <section class="hero text-white">
-    <div class="mx-auto max-w-[480px] px-4 pb-14 pt-7">
-      <h2 class="max-w-full font-display text-2xl font-black leading-tight">Belanja sembako, mudah dan hemat</h2>
-      <p class="mt-2 max-w-full text-sm text-white/90">Cari produk, cek harga dan stok terbaru, lalu pesan lewat WhatsApp.</p>
+    <div class="wadah pb-14 pt-6 md:pb-20 md:pt-12">
+      <h2 class="max-w-full font-display text-2xl font-black leading-tight md:text-4xl">Belanja sembako, mudah dan hemat</h2>
+      <p class="mt-2 max-w-xl text-sm text-white/90 md:text-base">Cari produk, cek harga dan stok terbaru, lalu pesan lewat WhatsApp.</p>
 
-      <div class="relative mt-5 max-w-full">
+      <div class="relative mt-5 max-w-2xl">
         <label for="search" class="sr-only">Cari produk</label>
         <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-stone-400">
           <i data-lucide="search" class="w-5 h-5"></i>
@@ -53,7 +53,7 @@
     </div>
   </section>
 
-  <main class="mx-auto max-w-[480px] px-4 pb-14">
+  <main class="wadah pb-14">
 
     <!-- Kategori: kartu putih yang menumpuk di tepi bawah hero -->
     <div class="-mt-8 rounded-2xl bg-white p-2 shadow-[0_4px_16px_rgba(16,24,40,.10)]">
@@ -66,7 +66,7 @@
       <p id="count" class="text-sm font-semibold text-stone-500" aria-live="polite"></p>
     </div>
     <section aria-label="Daftar produk" class="mt-3">
-      <div id="product-grid" class="grid grid-cols-2 gap-3"></div>
+      <div id="product-grid" class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5"></div>
     </section>
 
   </main>

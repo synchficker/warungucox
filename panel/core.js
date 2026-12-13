@@ -231,7 +231,7 @@ const bolehLihat = (v) => !v.izin || S.izin.includes(v.izin);
 function renderHeader() {
   const nama = (S.toko && S.toko.nama_toko) || CONFIG.nama;
   $('p-header').innerHTML = `
-    <div class="mx-auto flex max-w-[480px] items-center gap-3 px-4 py-3 md:max-w-3xl lg:max-w-6xl">
+    <div class="flex items-center gap-3 px-4 py-3 lg:px-8">
       <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-biru text-white">${ic('store', 'w-6 h-6')}</span>
       <div class="min-w-0">
         <h1 class="truncate font-display text-lg font-extrabold leading-tight text-biru">${esc(nama)}</h1>

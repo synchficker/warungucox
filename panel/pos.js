@@ -74,7 +74,7 @@ function isiProdukPos() {
   const chip = (id, nama) => `<button type="button" data-aksi="pos-filter" data-id="${esc(id)}" class="shrink-0 rounded-full px-3.5 py-1.5 text-sm font-bold ring-1 ${P.kat === id ? 'bg-biru text-white ring-biru' : 'bg-white text-stone-600 ring-stone-200'}">${esc(nama)}</button>`;
   const d = produkPosTersaring();
   return `<div class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2">${chip('semua', 'Semua')}${P.kategori.map((k) => chip(k.id, k.nama)).join('')}</div>
-    ${d.length ? `<div class="mt-1 grid grid-cols-2 gap-3 sm:grid-cols-3">${d.map(kartuProduk).join('')}</div>` : kartuKosong('search-x', 'Produk tidak ditemukan', 'Coba kata kunci lain atau pindai barcode.')}`;
+    ${d.length ? `<div class="mt-1 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-4">${d.map(kartuProduk).join('')}</div>` : kartuKosong('search-x', 'Produk tidak ditemukan', 'Coba kata kunci lain atau pindai barcode.')}`;
 }
 function barKeranjang() {
   if (!P.cart.length) return '';
@@ -86,7 +86,7 @@ function barKeranjang() {
 function kerangkaPos() {
   return `
   <div class="mx-auto max-w-[480px] px-4 pt-4 md:max-w-3xl lg:max-w-6xl">
-    <div class="lg:grid lg:grid-cols-[1fr_380px] lg:items-start lg:gap-5">
+    <div class="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-5">
       <section>
         <div class="flex gap-2">
           <div class="relative flex-1">
